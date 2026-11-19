@@ -18,6 +18,7 @@ import {
 import { RefundTransactionDialog } from "../transactions/RefundTransactionDialog";
 import { TransactionDetailsDialog } from "../transactions/TransactionDetailsDialog";
 import { TransactionListTable } from "../transactions/TransactionListTable";
+import { HistoryBreakdownCards } from "../transactions/HistoryBreakdownCards";
 import type { CartFormOutput as EditTransactionSchema } from "../../services/schema/cart";
 import { useReceiptPrint } from "../ReceiptPrint";
 import { useGiftCardPrint } from "./GiftCartPrint";
@@ -34,6 +35,10 @@ import { reprintTransactionReceipt } from "../../utils/transactionReceipt";
 import { SalesHistoryExport } from "./SalesHistoryExport";
 import type { RefundDataInput } from "@recyclerie/api/schemas/salesTransactions";
 import { useUrlFilters } from "../../hooks/useUrlFilters";
+import {
+  TRANSACTIONS_HISTORY_QUERY_KEY,
+  useTransactionsHistoryStats,
+} from "../../hooks/useTransactionsHistoryStats";
 
 export const SalesHistory = ({
   activeSession,
@@ -72,27 +77,34 @@ export const SalesHistory = ({
       }).then((response) => response.data.data),
   });
 
+  const storeId = activeSession.CashRegister?.recyclery_id;
+
   // The whole Store when the switch is off: every register, as the server pages it.
   const transactionsHistory = useQuery({
-    queryKey: [
-      "transactionsHistory",
-      { store_id: activeSession.CashRegister?.recyclery_id, page, query },
-    ],
+    queryKey: [...TRANSACTIONS_HISTORY_QUERY_KEY, { store_id: storeId, page, query }],
     queryFn: () =>
       getTransactions({
         ...query,
-        store_id: activeSession.CashRegister?.recyclery_id,
+        store_id: storeId,
         include: ["refund", "items"],
         page,
       }).then((response) => response.data),
-    enabled: !!activeSession.CashRegister?.recyclery_id,
+    enabled: !!storeId,
   });
+
+  // The cards break down the list's rows: same query, all pages. Its key is under the
+  // list's, so every invalidation of the list below refreshes them too.
+  const transactionsHistoryStats = useTransactionsHistoryStats(
+    { ...query, store_id: storeId },
+    { enabled: !!storeId },
+  );
 
   const addRefund = useMutation({
     mutationFn: (v: { id: number; data: RefundDataInput }) =>
       createRefund(v.id, v.data),
     onSuccess: async (data, variables) => {
       handleCloseRefundDialog();
+      queryClient.invalidateQueries({ queryKey: TRANSACTIONS_HISTORY_QUERY_KEY });
       toast.success(
         getApiSuccessMessage(data, "Remboursement effectué avec succès"),
       );
@@ -133,7 +145,7 @@ export const SalesHistory = ({
       toast.success(
         getApiSuccessMessage(data, "Transaction mise à jour avec succès"),
       );
-      queryClient.invalidateQueries({ queryKey: ["transactionsHistory"] });
+      queryClient.invalidateQueries({ queryKey: TRANSACTIONS_HISTORY_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ["transactionDetails", variables.id] });
       handleCloseTransactionDetailsDialog();
     },
@@ -147,7 +159,7 @@ export const SalesHistory = ({
   const removeTransaction = useMutation({
     mutationFn: (id: number) => deleteTransaction(id),
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["transactionsHistory"] });
+      queryClient.invalidateQueries({ queryKey: TRANSACTIONS_HISTORY_QUERY_KEY });
       toast.success(
         getApiSuccessMessage(data, "Transaction mise à jour avec succès"),
       );
@@ -223,6 +235,10 @@ export const SalesHistory = ({
           onChange={setFilters}
         />
       </Paper>
+
+      <Box sx={{ mb: 2 }}>
+        <HistoryBreakdownCards stats={transactionsHistoryStats} />
+      </Box>
 
       <Paper sx={{ p: 2 }}>
         <Box

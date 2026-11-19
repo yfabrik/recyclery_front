@@ -1,10 +1,15 @@
+import type { SalesHistoryStatsDto } from "@recyclerie/api/responses/salesTransactions";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { PAYMENT_METHOD_VALUES } from "../../constants/paymentMethods";
+import { TRANSACTION_TYPE_VALUES } from "../../constants/transactionTypes";
 import type { CashSession, TransactionModel } from "../../interfaces/Models";
+import { roundCurrency } from "../../services/cartService";
+import { readBreakdownCard } from "../../stories/breakdownCard";
+import { installFakeServer, ok, restoreAxios } from "../../stories/fakeAxios";
 import { mockCategories } from "../../stories/fixtures";
-import axiosInstance from "../../services/api/axios";
 import { getSaleHistoryFilterFormDefaults } from "../../services/schema/sale";
 import { SalesHistory } from "./SalesHistory";
 
@@ -93,53 +98,119 @@ const otherRegisterTransaction: TransactionModel = {
 
 /** Params of every `GET /api/sales-transactions` the story serves. */
 const listTransactions = fn();
+/** Params of every `GET /api/sales-transactions/stats/history` the story serves. */
+const historyStats = fn();
 
-const listResponse = (rows: TransactionModel[]) => ({
-  data: {
-    success: true,
-    data: rows,
-    pagination: {
-      total: rows.length,
-      page: 1,
-      perPage: 50,
-      totalPages: 1,
-      hasNext: false,
-      hasPrevious: false,
+const listResponse = (rows: TransactionModel[]) =>
+  Promise.resolve({
+    data: {
+      success: true,
+      data: rows,
+      pagination: {
+        total: rows.length,
+        page: 1,
+        perPage: 50,
+        totalPages: 1,
+        hasNext: false,
+        hasPrevious: false,
+      },
     },
-  },
+  });
+
+type ListParams = {
+  session?: number;
+  payment_method?: string;
+  type?: string;
+};
+
+/** Like the server: `session` narrows to that session, without it it's the whole Store. */
+const matches = (params: ListParams) => (tx: TransactionModel) =>
+  (params.session == null || tx.cash_session_id === params.session) &&
+  (!params.payment_method || tx.payment_method === params.payment_method) &&
+  (!params.type || tx.transactionType === params.type);
+
+/** One row per key that occurs, largest count first, ties in enum order; Refunds negative. */
+const breakdown = <K extends string>(
+  rows: TransactionModel[],
+  keyOf: (tx: TransactionModel) => K,
+  order: readonly K[],
+) =>
+  order
+    .map((key) => {
+      const matching = rows.filter((tx) => keyOf(tx) === key);
+      const amount = matching.reduce(
+        (sum, tx) => sum + (tx.transactionType === "refund" ? -tx.total_amount : tx.total_amount),
+        0,
+      );
+      return { key, count: matching.length, amount: roundCurrency(amount) };
+    })
+    .filter((row) => row.count > 0)
+    .sort((a, b) => b.count - a.count);
+
+const statsOf = (rows: TransactionModel[]): SalesHistoryStatsDto => ({
+  by_transaction_type: breakdown(rows, (tx) => tx.transactionType, TRANSACTION_TYPE_VALUES),
+  by_payment_method: breakdown(rows, (tx) => tx.payment_method, PAYMENT_METHOD_VALUES),
 });
 
+const idIn = (url: string, pattern: RegExp) => {
+  const match = pattern.exec(url);
+  return match ? Number(match[1]) : null;
+};
+
 /**
- * Serves categories and `GET /api/sales-transactions`. Like the server, `session`
- * narrows the list to that session; without it, it's the whole Store.
- * Returns the cleanup that restores axios.
+ * A fake server holding the Store's transactions: categories, the list, its
+ * breakdown, a transaction's details and refunds, refund and cancel. Refunding
+ * or cancelling changes what the list and the breakdown return next.
  */
 const mockApi = ({ empty }: { empty: boolean }) => {
   listTransactions.mockClear();
-  const originalGet = axiosInstance.get.bind(axiosInstance);
-  axiosInstance.get = ((url: string, config?: { params?: Record<string, unknown> }) => {
-    if (url === "/api/categories") {
-      return Promise.resolve({
-        data: { success: true, data: mockCategories },
-      } as never);
-    }
-    if (url === "/api/sales-transactions") {
-      const params = config?.params ?? {};
-      listTransactions(params);
-      if (empty) return Promise.resolve(listResponse([]) as never);
-      return Promise.resolve(
-        listResponse(
-          params.session
-            ? [sessionTransaction]
-            : [sessionTransaction, otherRegisterTransaction],
-        ) as never,
-      );
-    }
-    return originalGet(url, config as never);
-  }) as typeof axiosInstance.get;
-  return () => {
-    axiosInstance.get = originalGet;
-  };
+  historyStats.mockClear();
+  let rows = empty ? [] : [sessionTransaction, otherRegisterTransaction];
+  let nextId = 3001;
+  const find = (id: number | null) => rows.find((tx) => tx.id === id);
+
+  installFakeServer({
+    get: (url, config) => {
+      const params: ListParams = config?.params ?? {};
+      if (url === "/api/categories") return ok(mockCategories);
+      if (url === "/api/sales-transactions") {
+        listTransactions(params);
+        return listResponse(rows.filter(matches(params)));
+      }
+      if (url === "/api/sales-transactions/stats/history") {
+        historyStats(params);
+        return ok(statsOf(rows.filter(matches(params))));
+      }
+      const refundsOf = find(idIn(url, /^\/api\/sales-transactions\/(\d+)\/refunds$/));
+      if (refundsOf) return ok({ refunds: [], parent: refundsOf });
+      const detail = find(idIn(url, /^\/api\/sales-transactions\/(\d+)$/));
+      if (detail) return ok({ ...detail, items: [], refunds: [] });
+      return Promise.reject(new Error(`Unhandled GET ${url}`));
+    },
+    post: (url, _config, body) => {
+      const sale = find(idIn(url, /^\/api\/sales-transactions\/(\d+)\/refunds$/));
+      if (!sale) return Promise.reject(new Error(`Unhandled POST ${url}`));
+      const data = body as { cash_session_id: number; payment_method: TransactionModel["payment_method"] };
+      // Refunds the whole Sale, whatever lines the form sent.
+      const refund: TransactionModel = {
+        ...sale,
+        id: nextId++,
+        transactionType: "refund",
+        transactionId: sale.id,
+        payment_method: data.payment_method,
+        cash_session_id: data.cash_session_id,
+      };
+      rows = [...rows, refund];
+      return ok({ refund });
+    },
+    delete: (url) => {
+      const id = idIn(url, /^\/api\/sales-transactions\/(\d+)$/);
+      if (!find(id)) return Promise.reject(new Error(`Unhandled DELETE ${url}`));
+      rows = rows.filter((tx) => tx.id !== id);
+      return Promise.resolve({ data: { success: true, message: "Transaction annulée" } });
+    },
+  });
+  return restoreAxios;
 };
 
 function StoryWrapper() {
@@ -165,7 +236,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "POS sales history with filters, refund flow, and transaction detail dialog. The \"Session en cours uniquement\" switch (on by default) limits it to the open cash session; off, it lists the whole Store. Mocks categories and transactions APIs.",
+          "POS sales history with filters, refund flow, and transaction detail dialog. The \"Session en cours uniquement\" switch (on by default) limits it to the open cash session; off, it lists the whole Store. The \"Moyens de paiement\" and \"Types de transaction\" cards break the listed transactions down. A fake server holds the transactions, so a refund or a cancel changes what the list and the cards show.",
       },
     },
   },
@@ -180,6 +251,24 @@ const DEBOUNCE_TIMEOUT = { timeout: 4000 };
 
 const lastListParams = (): Record<string, unknown> =>
   listTransactions.mock.lastCall?.[0] ?? {};
+
+const lastStatsParams = (): Record<string, unknown> =>
+  historyStats.mock.lastCall?.[0] ?? {};
+
+/** The list's last query, less what only the list reads (`include`, `page`). */
+const lastListQuery = () => {
+  const { include: _include, page: _page, ...query } = lastListParams();
+  return query;
+};
+
+const breakdownCards = (canvasElement: HTMLElement) => ({
+  payments: () => readBreakdownCard(canvasElement, "Moyens de paiement"),
+  types: () => readBreakdownCard(canvasElement, "Types de transaction"),
+});
+
+/** The number of transactions the table lists. */
+const listedRows = (canvasElement: HTMLElement) =>
+  canvasElement.querySelectorAll("tbody tr").length;
 
 export const Default: Story = {
   play: async ({ canvasElement }) => {
@@ -257,8 +346,109 @@ export const ExportFollowsTheSwitch: Story = {
 export const Empty: Story = {
   parameters: { emptyList: true },
   play: async ({ canvasElement }) => {
+    const { payments, types } = breakdownCards(canvasElement);
     await within(canvasElement).findByText(
       "Aucune transaction pour la session en cours.",
     );
+    await waitFor(() =>
+      expect(within(payments().card).getByText("Aucune transaction")).toBeInTheDocument(),
+    );
+    expect(within(types().card).getByText("Aucune transaction")).toBeInTheDocument();
+  },
+};
+
+export const CardsFollowTheList: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const { payments, types } = breakdownCards(canvasElement);
+
+    // Switch on: the cards count the open session's transactions, as the table lists them.
+    await canvas.findByText("2001");
+    await waitFor(() => expect(payments().total).toBe("1 transaction · 45,50 €"));
+    expect(listedRows(canvasElement)).toBe(1);
+    expect(payments().rows).toEqual(["Carte bancaire · 1 · 45,50 €"]);
+    expect(types().total).toBe("1 transaction · 45,50 €");
+    expect(types().rows).toEqual(["Vente · 1 · 45,50 €"]);
+    expect(lastStatsParams()).toEqual(lastListQuery());
+    expect(lastStatsParams()).toMatchObject({ store_id: 1, session: 101 });
+
+    // Switch off: the whole Store, in both.
+    await userEvent.click(canvas.getByLabelText("Session en cours uniquement"));
+    await canvas.findByText("2002", undefined, DEBOUNCE_TIMEOUT);
+    await waitFor(() => expect(payments().total).toBe("2 transactions · 57,50 €"));
+    expect(listedRows(canvasElement)).toBe(2);
+    // Ties in the server's order.
+    expect(payments().rows).toEqual(["Espèces · 1 · 12,00 €", "Carte bancaire · 1 · 45,50 €"]);
+    expect(types().rows).toEqual(["Vente · 2 · 57,50 €"]);
+    expect(lastStatsParams()).toEqual(lastListQuery());
+    expect(lastStatsParams()).not.toHaveProperty("session");
+
+    // A payment-method filter narrows both.
+    await userEvent.click(canvas.getByRole("combobox", { name: /payment type/ }));
+    await userEvent.click(await body.findByRole("option", { name: "Espèces" }));
+    await waitFor(() => {
+      expect(canvas.getByText("2002")).toBeInTheDocument();
+      expect(canvas.queryByText("2001")).toBeNull();
+    }, DEBOUNCE_TIMEOUT);
+    await waitFor(() => expect(payments().rows).toEqual(["Espèces · 1 · 12,00 €"]));
+    expect(listedRows(canvasElement)).toBe(1);
+    expect(types().total).toBe("1 transaction · 12,00 €");
+    expect(lastStatsParams()).toEqual(lastListQuery());
+    expect(lastStatsParams()).toMatchObject({ payment_method: "cash" });
+  },
+};
+
+export const RefundUpdatesTheCards: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const { payments, types } = breakdownCards(canvasElement);
+
+    // Another register's Sale is refundable: the switch off lists it.
+    await canvas.findByText("2001");
+    await userEvent.click(canvas.getByLabelText("Session en cours uniquement"));
+    const sale = (await canvas.findByText("2002", undefined, DEBOUNCE_TIMEOUT)).closest("tr")!;
+    await waitFor(() => expect(types().total).toBe("2 transactions · 57,50 €"));
+
+    await userEvent.click(within(sale).getByRole("button", { name: "Remboursement" }));
+    const dialog = await body.findByRole("dialog");
+    await userEvent.click(await within(dialog).findByRole("combobox", { name: /Raison du remboursement/ }));
+    await userEvent.click(await body.findByRole("option", { name: "Demande client" }));
+    await userEvent.click(within(dialog).getByRole("combobox", { name: /Mode de remboursement/ }));
+    await userEvent.click(await body.findByRole("option", { name: "Espèces" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Procéder au remboursement" }));
+
+    // The list and the cards show the Refund, without a reload.
+    await canvas.findByText("3001");
+    await waitFor(() =>
+      expect(types().rows).toEqual(["Vente · 2 · 57,50 €", "Remboursement · 1 · −12,00 €"]),
+    );
+    expect(types().total).toBe("3 transactions · 45,50 €");
+    expect(payments().rows).toEqual(["Espèces · 2 · 0,00 €", "Carte bancaire · 1 · 45,50 €"]);
+    expect(listedRows(canvasElement)).toBe(3);
+  },
+};
+
+export const CancelUpdatesTheCards: Story = {
+  beforeEach: () => {
+    const confirm = spyOn(window, "confirm").mockReturnValue(true);
+    return () => confirm.mockRestore();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const { payments, types } = breakdownCards(canvasElement);
+
+    const sale = (await canvas.findByText("2001")).closest("tr")!;
+    await waitFor(() => expect(payments().total).toBe("1 transaction · 45,50 €"));
+
+    await userEvent.click(within(sale).getByRole("button", { name: "annuler la transaction" }));
+
+    // The list and the cards drop it, without a reload.
+    await canvas.findByText("Aucune transaction pour la session en cours.");
+    await waitFor(() =>
+      expect(within(payments().card).getByText("Aucune transaction")).toBeInTheDocument(),
+    );
+    expect(within(types().card).getByText("Aucune transaction")).toBeInTheDocument();
   },
 };
