@@ -3,7 +3,11 @@ import {
   PAYMENT_METHOD_FILTER_VALUES,
   TRANSACTION_TYPE_FILTER_VALUES,
 } from "../../interfaces/transactionConstants";
-import { filterIsoDate, idSchema } from "../../interfaces/ZodTypes";
+import {
+  filterBoolean,
+  filterIsoDate,
+  idSchema,
+} from "../../interfaces/ZodTypes";
 import { toIsoDate } from "../dateService";
 
 /** Admin sales filters (store, period, dates, transaction-number search). */
@@ -25,8 +29,13 @@ export type SaleListFilterValues = Pick<
   "store_id" | "date_from" | "date_to" | "transaction_number"
 >;
 
-/** URL / form state of the POS history filters. Not the API query: see `toSaleHistoryQuery`. */
+/**
+ * URL / form state of the POS history filters. Not the API query: see `toSaleHistoryQuery`.
+ * `current_session` on: the open cash session only; the dates are hidden and not
+ * sent, but keep their values for when it's turned off.
+ */
 export const saleHistoryFilterFormSchema =z.object({
+  current_session: filterBoolean(),
   date_from: filterIsoDate(),
   date_to: filterIsoDate(),
   transaction_number: z.string().trim().optional(),
@@ -39,6 +48,7 @@ export type SaleHistoryFilterFormInput = z.input<typeof saleHistoryFilterFormSch
 export const getSaleHistoryFilterFormDefaults = (): SaleHistoryFilterFormValues => {
   const today = new Date();
   return {
+    current_session: true,
     date_from: toIsoDate(new Date(today.getFullYear(), today.getMonth(), 1)),
     date_to: toIsoDate(today),
     transaction_number: "",

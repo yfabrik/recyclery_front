@@ -54,7 +54,10 @@ export const SalesHistory = ({
     defaults,
     withPage: true,
   });
-  const query = useMemo(() => toSaleHistoryQuery(filters), [filters]);
+  const query = useMemo(
+    () => toSaleHistoryQuery(filters, activeSession.id),
+    [filters, activeSession.id],
+  );
 
   const categories = useQuery({
     queryKey: [
@@ -69,6 +72,7 @@ export const SalesHistory = ({
       }).then((response) => response.data.data),
   });
 
+  // The whole Store when the switch is off: every register, as the server pages it.
   const transactionsHistory = useQuery({
     queryKey: [
       "transactionsHistory",
@@ -83,15 +87,6 @@ export const SalesHistory = ({
       }).then((response) => response.data),
     enabled: !!activeSession.CashRegister?.recyclery_id,
   });
-
-  const cashRegisterTransactions = (
-    transactionsHistory.data?.data || []
-  ).filter(
-    (transaction) =>
-      transaction.CashSession?.cash_register_id ===
-      activeSession.cash_register_id ||
-      transaction.cash_session_id === activeSession.id,
-  );
 
   const addRefund = useMutation({
     mutationFn: (v: { id: number; data: RefundDataInput }) =>
@@ -243,7 +238,10 @@ export const SalesHistory = ({
             variant="h6"
             sx={{ display: "flex", alignItems: "center", gap: 1 }}
           >
-            <Description /> Historique des transactions de la caisse
+            <Description />
+            {filters.current_session
+              ? "Transactions de la session en cours"
+              : "Transactions du magasin"}
           </Typography>
           <SalesHistoryExport
             activeSession={activeSession}
@@ -251,9 +249,13 @@ export const SalesHistory = ({
           />
         </Box>
         <TransactionListTable
-          transactions={cashRegisterTransactions}
+          transactions={transactionsHistory.data?.data ?? []}
           isLoading={transactionsHistory.isLoading}
-          emptyMessage="Aucune transaction trouvée pour cette caisse."
+          emptyMessage={
+            filters.current_session
+              ? "Aucune transaction pour la session en cours."
+              : "Aucune transaction trouvée pour ce magasin."
+          }
           page={page}
           total={transactionsHistory.data?.pagination?.total || 0}
           onPageChange={setPage}

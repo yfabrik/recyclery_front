@@ -14,12 +14,16 @@ const sale: SalesAnalyticsFilters = {
 };
 
 const history: SaleHistoryFilterFormValues = {
+  current_session: false,
   date_from: "2026-10-01",
   date_to: "2026-10-15",
   transaction_number: "",
   transactionType: "",
   transactionMethod: "",
 };
+
+/** The open cash session's id, as `SalesHistory` passes it. */
+const sessionId = 101;
 
 describe("toSaleQuery", () => {
   it("forwards the dates and the transaction-number search, not the period or the comparison", () => {
@@ -43,20 +47,53 @@ describe("toSaleQuery", () => {
 });
 
 describe("toSaleHistoryQuery", () => {
-  it("omits blank sentinels", () => {
-    expect(toSaleHistoryQuery(history)).toEqual({
+  it("with the current-session switch on, asks for the open session and sends no dates", () => {
+    const query = toSaleHistoryQuery({ ...history, current_session: true }, sessionId);
+    expect(query).toEqual({ session: 101 });
+    expect(query).not.toHaveProperty("date_from");
+    expect(query).not.toHaveProperty("date_to");
+  });
+
+  it("with the switch off, sends the dates and no session", () => {
+    const query = toSaleHistoryQuery(history, sessionId);
+    expect(query).toEqual({
       date_from: "2026-10-01",
       date_to: "2026-10-15",
     });
+    expect(query).not.toHaveProperty("session");
   });
 
+  it.each([true, false])(
+    "sends the type, payment method and transaction number (switch on: %s)",
+    (current_session) => {
+      const query = toSaleHistoryQuery(
+        {
+          ...history,
+          current_session,
+          transaction_number: "42",
+          transactionType: "refund",
+          transactionMethod: "card",
+        },
+        sessionId,
+      );
+      expect(query).toMatchObject({
+        transaction_number: "42",
+        type: "refund",
+        payment_method: "card",
+      });
+    },
+  );
+
   it("renames the form-only keys to API params and does not leak them", () => {
-    const query = toSaleHistoryQuery({
-      ...history,
-      transaction_number: "42",
-      transactionType: "refund",
-      transactionMethod: "card",
-    });
+    const query = toSaleHistoryQuery(
+      {
+        ...history,
+        transaction_number: "42",
+        transactionType: "refund",
+        transactionMethod: "card",
+      },
+      sessionId,
+    );
     expect(query).toEqual({
       date_from: "2026-10-01",
       date_to: "2026-10-15",
@@ -66,5 +103,6 @@ describe("toSaleHistoryQuery", () => {
     });
     expect(query).not.toHaveProperty("transactionType");
     expect(query).not.toHaveProperty("transactionMethod");
+    expect(query).not.toHaveProperty("current_session");
   });
 });
