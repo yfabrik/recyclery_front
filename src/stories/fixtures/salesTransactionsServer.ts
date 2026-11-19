@@ -3,29 +3,33 @@
  * stories' list and cards are computed from the same rows, as the real routes are.
  */
 import type { SalesHistoryStatsDto } from "@recyclerie/api/responses/salesTransactions";
+import type { AxiosRequestConfig } from "axios";
+import { fn } from "storybook/test";
 import { PAYMENT_METHOD_VALUES } from "../../constants/paymentMethods";
 import { TRANSACTION_TYPE_VALUES } from "../../constants/transactionTypes";
 import type { TransactionModel } from "../../interfaces/Models";
+import type {
+  transactionsFilters,
+  transactionsHistoryStatsFilters,
+} from "../../services/api/transactions";
 import { roundCurrency } from "../../services/cartService";
+import { ok } from "../fakeAxios";
 
-/** The params of `GET /api/sales-transactions` (and its `/stats/history`) the stories read. */
-export type TransactionListParams = {
-  session?: number;
-  payment_method?: string;
-  type?: string;
-  page?: number;
-};
+/** The params `getTransactions` sends to `GET /api/sales-transactions` (`include` joined with commas). */
+type ListRequestParams = Omit<transactionsFilters, "include"> & { include?: string | undefined };
 
+const LIST_URL = "/api/sales-transactions";
+const STATS_URL = "/api/sales-transactions/stats/history";
 const PER_PAGE = 50;
 
 /** Like the server: `session` narrows to that session, without it it's the whole Store. */
-export const matchesListQuery = (params: TransactionListParams) => (tx: TransactionModel) =>
+const matchesListQuery = (params: transactionsHistoryStatsFilters) => (tx: TransactionModel) =>
   (params.session == null || tx.cash_session_id === params.session) &&
   (!params.payment_method || tx.payment_method === params.payment_method) &&
   (!params.type || tx.transactionType === params.type);
 
 /** The list's envelope for the requested page (50 rows a page), as an axios response. */
-export const transactionListResponse = (rows: TransactionModel[], page = 1) => {
+const transactionListResponse = (rows: TransactionModel[], page = 1) => {
   const totalPages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
   return Promise.resolve({
     data: {
@@ -62,7 +66,53 @@ const breakdown = <K extends string>(
     .sort((a, b) => b.count - a.count);
 
 /** `GET /api/sales-transactions/stats/history` for the rows the list matches. */
-export const historyStatsOf = (rows: TransactionModel[]): SalesHistoryStatsDto => ({
+const historyStatsOf = (rows: TransactionModel[]): SalesHistoryStatsDto => ({
   by_transaction_type: breakdown(rows, (tx) => tx.transactionType, TRANSACTION_TYPE_VALUES),
   by_payment_method: breakdown(rows, (tx) => tx.payment_method, PAYMENT_METHOD_VALUES),
 });
+
+/**
+ * `GET /api/sales-transactions` and its `/stats/history` for a story's fake server, both
+ * answered from the same rows. Records the params of every request, so a play can check
+ * what the page asked for. Create it once per stories file and `clear` it before each story.
+ */
+export const createTransactionListRoutes = () => {
+  /** Params of every `GET /api/sales-transactions` served. */
+  const listRequests = fn<(params: ListRequestParams) => void>();
+  /** Params of every `GET /api/sales-transactions/stats/history` served. */
+  const statsRequests = fn<(params: transactionsHistoryStatsFilters) => void>();
+
+  /** The params of the last list request, `{}` before any. */
+  const lastListParams = (): ListRequestParams => listRequests.mock.lastCall?.[0] ?? {};
+
+  return {
+    listRequests,
+    /** Forgets the requests of the previous story. */
+    clear: () => {
+      listRequests.mockClear();
+      statsRequests.mockClear();
+    },
+    /** The answer to `GET url` over `rows` when it's the list or its breakdown, else `undefined`. */
+    get: (url: string, config: AxiosRequestConfig | undefined, rows: readonly TransactionModel[]) => {
+      if (url === LIST_URL) {
+        const params: ListRequestParams = config?.params ?? {};
+        listRequests(params);
+        return transactionListResponse(rows.filter(matchesListQuery(params)), params.page);
+      }
+      if (url === STATS_URL) {
+        const params: transactionsHistoryStatsFilters = config?.params ?? {};
+        statsRequests(params);
+        return ok(historyStatsOf(rows.filter(matchesListQuery(params))));
+      }
+      return undefined;
+    },
+    lastListParams,
+    /** The params of the last breakdown request, `{}` before any. */
+    lastStatsParams: (): transactionsHistoryStatsFilters => statsRequests.mock.lastCall?.[0] ?? {},
+    /** The list's last query, less what only the list reads (`include`, `page`). */
+    lastListQuery: () => {
+      const { include: _include, page: _page, ...query } = lastListParams();
+      return query;
+    },
+  };
+};

@@ -12,17 +12,15 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import type { CashSession, TransactionModel } from "../../interfaces/Models";
-import { fetchCategories } from "../../services/api/categories";
 import { getTransactions } from "../../services/api/transactions";
 import { toSessionTransactionsQuery } from "../../services/mapper/sale";
 import {
   getSessionTransactionsFilterDefaults,
   type SessionTransactionsFilterValues,
 } from "../../services/schema/sale";
-import {
-  TRANSACTIONS_HISTORY_QUERY_KEY,
-  useTransactionsHistoryStats,
-} from "../../hooks/useTransactionsHistoryStats";
+import { useSellCategories } from "../../hooks/useSellCategories";
+import { useTransactionsHistoryStats } from "../../hooks/useTransactionsHistoryStats";
+import { transactionsHistoryQueryKey } from "./transactionsHistoryQueryKeys";
 import { sessionTransactionsTitle } from "../../utils/cashSessionLabels";
 import { reprintTransactionReceipt } from "../../utils/transactionReceipt";
 import { FormPaymentMethodSelect, FormTransactionTypeSelect } from "../forms/FormBase";
@@ -100,7 +98,7 @@ const SessionTransactions = ({ sessionId, onReprintReceipt }: SessionTransaction
   const [selectedTransaction, setSelectedTransaction] = useState<TransactionModel | null>(null);
 
   const transactions = useQuery({
-    queryKey: [...TRANSACTIONS_HISTORY_QUERY_KEY, { page, query }],
+    queryKey: transactionsHistoryQueryKey({ page, query }),
     queryFn: () =>
       getTransactions({ ...query, include: ["refund", "items"], page }).then(
         (response) => response.data,
@@ -110,18 +108,7 @@ const SessionTransactions = ({ sessionId, onReprintReceipt }: SessionTransaction
   // The cards break down the list's rows: same query, all pages.
   const stats = useTransactionsHistoryStats(query);
 
-  const categories = useQuery({
-    queryKey: [
-      "categories",
-      { include: ["category", "promo"], only_category: true, sell: true },
-    ],
-    queryFn: () =>
-      fetchCategories({
-        include: ["category", "promo"],
-        only_category: true,
-        sell: true,
-      }).then((response) => response.data.data),
-  });
+  const categories = useSellCategories();
 
   return (
     <>

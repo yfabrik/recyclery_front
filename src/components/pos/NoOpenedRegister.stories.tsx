@@ -6,12 +6,7 @@ import type { CashSession, TransactionModel } from "../../interfaces/Models";
 import { readBreakdownCard } from "../../stories/breakdownCard";
 import { installFakeServer, ok, restoreAxios } from "../../stories/fakeAxios";
 import { mockCategories } from "../../stories/fixtures";
-import {
-  historyStatsOf,
-  matchesListQuery,
-  transactionListResponse,
-  type TransactionListParams,
-} from "../../stories/fixtures/salesTransactionsServer";
+import { createTransactionListRoutes } from "../../stories/fixtures/salesTransactionsServer";
 import { NoOpenedRegister } from "./NoOpenedRegister";
 
 const nowIso = new Date().toISOString();
@@ -169,10 +164,9 @@ const transactions: TransactionModel[] = [
   ),
 ];
 
-/** Params of every `GET /api/sales-transactions` the story serves. */
-const listTransactions = fn();
-/** Params of every `GET /api/sales-transactions/stats/history` the story serves. */
-const historyStats = fn();
+/** The list and its breakdown, over `transactions`. */
+const transactionList = createTransactionListRoutes();
+const { lastListParams, lastStatsParams, lastListQuery } = transactionList;
 /** Id of every `GET /api/sales-transactions/:id` the story serves. */
 const transactionDetails = fn();
 
@@ -180,13 +174,11 @@ const TRANSACTION_URL = /^\/api\/sales-transactions\/(\d+)$/;
 
 /** A fake server: stores, registers, the register's sessions, and a session's transactions. */
 const mockApi = () => {
-  listTransactions.mockClear();
-  historyStats.mockClear();
+  transactionList.clear();
   transactionDetails.mockClear();
 
   installFakeServer({
     get: (url, config) => {
-      const params: TransactionListParams = config?.params ?? {};
       if (url === "/api/recycleries") return Promise.resolve({ data: storesResponse });
       if (url === "/api/stores/1/cash-registers") return Promise.resolve({ data: caissesListResponse });
       if (url === "/api/cash-registers/11") return Promise.resolve({ data: registerDetailsResponse });
@@ -194,14 +186,8 @@ const mockApi = () => {
         return Promise.resolve({ data: sessionDetailsResponse });
       }
       if (url === "/api/categories") return ok(mockCategories);
-      if (url === "/api/sales-transactions") {
-        listTransactions(params);
-        return transactionListResponse(transactions.filter(matchesListQuery(params)), params.page);
-      }
-      if (url === "/api/sales-transactions/stats/history") {
-        historyStats(params);
-        return ok(historyStatsOf(transactions.filter(matchesListQuery(params))));
-      }
+      const listed = transactionList.get(url, config, transactions);
+      if (listed) return listed;
       const id = Number(TRANSACTION_URL.exec(url)?.[1]);
       const detail = transactions.find((tx) => tx.id === id);
       if (detail) {
@@ -280,15 +266,6 @@ const openSessionTransactions = async (
   return within(canvasElement.ownerDocument.body).findByRole("dialog", {
     name: new RegExp(`^Session #${sessionId} · `),
   });
-};
-
-const lastListParams = (): Record<string, unknown> => listTransactions.mock.lastCall?.[0] ?? {};
-const lastStatsParams = (): Record<string, unknown> => historyStats.mock.lastCall?.[0] ?? {};
-
-/** The list's last query, less what only the list reads (`include`, `page`). */
-const lastListQuery = () => {
-  const { include: _include, page: _page, ...query } = lastListParams();
-  return query;
 };
 
 /** The transaction numbers the table lists, in order. */

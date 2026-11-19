@@ -8,7 +8,6 @@ import {
   getApiSuccessMessage,
 } from "../../utils/apiToastMessage";
 import type { CashSession, TransactionModel } from "../../interfaces/Models";
-import { fetchCategories } from "../../services/api/categories";
 import {
   createRefund,
   deleteTransaction,
@@ -35,10 +34,12 @@ import { reprintTransactionReceipt } from "../../utils/transactionReceipt";
 import { SalesHistoryExport } from "./SalesHistoryExport";
 import type { RefundDataInput } from "@recyclerie/api/schemas/salesTransactions";
 import { useUrlFilters } from "../../hooks/useUrlFilters";
+import { useSellCategories } from "../../hooks/useSellCategories";
+import { useTransactionsHistoryStats } from "../../hooks/useTransactionsHistoryStats";
 import {
   TRANSACTIONS_HISTORY_QUERY_KEY,
-  useTransactionsHistoryStats,
-} from "../../hooks/useTransactionsHistoryStats";
+  transactionsHistoryQueryKey,
+} from "./transactionsHistoryQueryKeys";
 
 export const SalesHistory = ({
   activeSession,
@@ -64,24 +65,13 @@ export const SalesHistory = ({
     [filters, activeSession.id],
   );
 
-  const categories = useQuery({
-    queryKey: [
-      "categories",
-      { include: ["category", "promo"], only_category: true, sell: true },
-    ],
-    queryFn: () =>
-      fetchCategories({
-        include: ["category", "promo"],
-        only_category: true,
-        sell: true,
-      }).then((response) => response.data.data),
-  });
+  const categories = useSellCategories();
 
   const storeId = activeSession.CashRegister?.recyclery_id;
 
   // The whole Store when the switch is off: every register, as the server pages it.
   const transactionsHistory = useQuery({
-    queryKey: [...TRANSACTIONS_HISTORY_QUERY_KEY, { store_id: storeId, page, query }],
+    queryKey: transactionsHistoryQueryKey({ store_id: storeId, page, query }),
     queryFn: () =>
       getTransactions({
         ...query,
