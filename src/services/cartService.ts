@@ -189,6 +189,23 @@ export const formatPercentage = (value: number) => {
   }).format(value || 0);
 };
 
+const BYTE_UNITS = ["byte", "kilobyte", "megabyte", "gigabyte"] as const;
+
+/** A byte count in steps of 1 024, French units: "900 o", "512,3 ko", "18,1 Mo", "1,3 Go". */
+export const formatBytes = (bytes: number) => {
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < BYTE_UNITS.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return new Intl.NumberFormat("fr-FR", {
+    style: "unit",
+    unit: BYTE_UNITS[unit],
+    maximumFractionDigits: 1,
+  }).format(value);
+};
+
 // export const sumPromoCategorie = (categorie?: CategoryModel) => {
 //   return categorie?.Promotions?.reduce((prev, current) => prev += current.promotionValue, 0) || 0
 // }

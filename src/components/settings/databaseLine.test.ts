@@ -1,23 +1,56 @@
 import { describe, expect, it } from "vitest";
 import { databaseLine } from "./databaseLine";
 
+// Intl puts a no-break space (U+00A0 or U+202F) between a size and its unit.
+const plain = (text: string) => text.replace(/[\u202f\u00a0]/g, " ");
+
+const MiB = 1024 * 1024;
+
 describe("databaseLine", () => {
-  it("names MariaDB and its version", () => {
+  it("names MariaDB, its version and its sizes", () => {
     expect(
-      databaseLine({
-        status: "success",
-        data: { dialect: "mariadb", version: "11.4.13" },
-      }),
-    ).toBe("MariaDB 11.4.13");
+      plain(
+        databaseLine({
+          status: "success",
+          data: {
+            dialect: "mariadb",
+            version: "11.4.13",
+            usedBytes: Math.round(18.1 * MiB),
+            diskBytes: Math.round(33.1 * MiB),
+          },
+        }),
+      ),
+    ).toBe("MariaDB 11.4.13 – 18,1 Mo utilisés (33,1 Mo sur disque)");
   });
 
-  it("names SQLite and its version", () => {
+  it("names SQLite, its version and its sizes", () => {
+    expect(
+      plain(
+        databaseLine({
+          status: "success",
+          data: {
+            dialect: "sqlite",
+            version: "3.44.2",
+            usedBytes: Math.round(7.4 * MiB),
+            diskBytes: Math.round(8.5 * MiB),
+          },
+        }),
+      ),
+    ).toBe("SQLite 3.44.2 – 7,4 Mo utilisés (8,5 Mo sur disque)");
+  });
+
+  it("still names the database when the server could not read its size", () => {
     expect(
       databaseLine({
         status: "success",
-        data: { dialect: "sqlite", version: "3.44.2" },
+        data: {
+          dialect: "mariadb",
+          version: "11.4.13",
+          usedBytes: null,
+          diskBytes: null,
+        },
       }),
-    ).toBe("SQLite 3.44.2");
+    ).toBe("MariaDB 11.4.13 – Taille indisponible");
   });
 
   it("says it is loading while the request runs", () => {
