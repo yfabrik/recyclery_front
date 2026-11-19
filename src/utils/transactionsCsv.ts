@@ -59,8 +59,6 @@ const fetchTransactionsPage = (
   getTransactions(query).then((response) => response.data);
 
 type FetchAllTransactionsOptions = {
-  /** Client-side filter on each page, for what the API cannot filter (one cash register). */
-  keep?: (transaction: TransactionModel) => boolean;
   /** One page of `GET /sales-transactions`. Defaults to the real endpoint. */
   fetchPage?: (query: transactionsFilters) => Promise<TransactionsPage>;
 };
@@ -68,15 +66,12 @@ type FetchAllTransactionsOptions = {
 /** Every transaction matching `query`, from all pages of `GET /sales-transactions`. */
 export const fetchAllTransactions = (
   query: transactionsFilters,
-  {
-    keep = () => true,
-    fetchPage = fetchTransactionsPage,
-  }: FetchAllTransactionsOptions = {},
+  { fetchPage = fetchTransactionsPage }: FetchAllTransactionsOptions = {},
 ): Promise<TransactionModel[]> =>
   fetchAllPages<TransactionModel, TransactionsPage>({
     fetchPage: (page) =>
       fetchPage({ ...query, page, perPage: EXPORT_PER_PAGE }),
-    getItems: (response) => (response.data ?? []).filter(keep),
+    getItems: (response) => response.data ?? [],
     getPagination: toPaginationMeta,
   });
 

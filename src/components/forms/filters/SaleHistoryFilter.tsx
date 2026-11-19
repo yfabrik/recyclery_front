@@ -3,11 +3,12 @@ import { Clear } from "@mui/icons-material";
 import { Grid, IconButton } from "@mui/material";
 import { useDebouncer } from "@tanstack/react-pacer";
 import { useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import {
     FormDate,
     FormInput,
     FormPaymentMethodSelect,
+    FormSwitch,
     FormTransactionTypeSelect,
 } from "../FormBase";
 import { ResetFiltersButton } from "./ResetFiltersButton";
@@ -33,6 +34,8 @@ export const SaleHistoryFilter = ({ defaultValues, onChange }: FilterFormProps) 
         resolver: zodResolver(saleHistoryFilterFormSchema),
     });
     const markEmitted = useSyncFilterDefaults(filters, defaultValues);
+    // On: the open session only. The dates are hidden, not cleared, so turning it off brings them back.
+    const currentSession = useWatch({ control: filters.control, name: "current_session" });
 
     const onSubmit = (data: Filters) => {
         markEmitted(filters.getValues());
@@ -64,6 +67,13 @@ export const SaleHistoryFilter = ({ defaultValues, onChange }: FilterFormProps) 
         <form onSubmit={filters.handleSubmit(onSubmit)}>
             <Grid container spacing={2} alignItems="center">
                 <Grid size={{ xs: 12, md: 3 }}>
+                    <FormSwitch
+                        control={filters.control}
+                        name="current_session"
+                        label="Session en cours uniquement"
+                    />
+                </Grid>
+                <Grid size={{ xs: 12, md: 3 }}>
                     <FormPaymentMethodSelect
                         control={filters.control}
                         name="transactionMethod"
@@ -78,20 +88,24 @@ export const SaleHistoryFilter = ({ defaultValues, onChange }: FilterFormProps) 
                     />
                 </Grid>
 
-                <Grid size={{ xs: 12, md: 3 }}>
-                    <FormDate
-                        control={filters.control}
-                        label="Date de début"
-                        name="date_from"
-                    />
-                </Grid>
-                <Grid size={{ xs: 12, md: 3 }}>
-                    <FormDate
-                        control={filters.control}
-                        label="Date de fin"
-                        name="date_to"
-                    />
-                </Grid>
+                {!currentSession && (
+                    <>
+                        <Grid size={{ xs: 12, md: 3 }}>
+                            <FormDate
+                                control={filters.control}
+                                label="Date de début"
+                                name="date_from"
+                            />
+                        </Grid>
+                        <Grid size={{ xs: 12, md: 3 }}>
+                            <FormDate
+                                control={filters.control}
+                                label="Date de fin"
+                                name="date_to"
+                            />
+                        </Grid>
+                    </>
+                )}
 
                 <Grid size={{ xs: 12, md: 3 }}>
                     <FormInput

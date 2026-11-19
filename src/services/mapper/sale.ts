@@ -1,3 +1,4 @@
+import type { CashSession } from "../../interfaces/Models";
 import type { transactionsFilters } from "../api/transactions";
 import type {
   SaleHistoryFilterFormValues,
@@ -18,12 +19,18 @@ export const toSaleQuery = (f: SaleListFilterValues): transactionsFilters => ({
   }),
 });
 
-/** POS history query. The store comes from the active cash session, not the form. */
+/**
+ * POS history query. The store comes from the active cash session, not the form.
+ * Switch on: the open session only, no dates. Switch off: the dates.
+ * The other filters are sent either way.
+ */
 export const toSaleHistoryQuery = (
   f: SaleHistoryFilterFormValues,
+  sessionId: CashSession["id"],
 ): transactionsFilters => ({
-  date_from: f.date_from,
-  date_to: f.date_to,
+  ...(f.current_session
+    ? { session: sessionId }
+    : { date_from: f.date_from, date_to: f.date_to }),
   ...omitBlank({
     transaction_number: f.transaction_number,
     type: f.transactionType,
