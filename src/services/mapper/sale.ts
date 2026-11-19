@@ -3,6 +3,7 @@ import type { transactionsFilters } from "../api/transactions";
 import type {
   SaleHistoryFilterFormValues,
   SaleListFilterValues,
+  SessionTransactionsFilterValues,
 } from "../schema/sale";
 import { omitBlank } from "../zodTransform";
 
@@ -33,6 +34,21 @@ export const toSaleHistoryQuery = (
     : { date_from: f.date_from, date_to: f.date_to }),
   ...omitBlank({
     transaction_number: f.transaction_number,
+    type: f.transactionType,
+    payment_method: f.transactionMethod,
+  }),
+});
+
+/**
+ * A session's transactions, from the session history: that session only, with the
+ * dialog's payment-method and type filters. No dates, store or transaction number.
+ */
+export const toSessionTransactionsQuery = (
+  f: SessionTransactionsFilterValues,
+  sessionId: CashSession["id"],
+): transactionsFilters => ({
+  session: sessionId,
+  ...omitBlank({
     type: f.transactionType,
     payment_method: f.transactionMethod,
   }),

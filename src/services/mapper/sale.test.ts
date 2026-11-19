@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { SalesAnalyticsFilters } from "../../components/admin/salesAnalytics/filters";
-import type { SaleHistoryFilterFormValues } from "../schema/sale";
-import { toSaleHistoryQuery, toSaleQuery } from "./sale";
+import {
+  getSessionTransactionsFilterDefaults,
+  type SaleHistoryFilterFormValues,
+} from "../schema/sale";
+import { toSaleHistoryQuery, toSaleQuery, toSessionTransactionsQuery } from "./sale";
 
 // The Suivi des Ventes page's own URL filters, as its transaction list passes them.
 const sale: SalesAnalyticsFilters = {
@@ -104,5 +107,35 @@ describe("toSaleHistoryQuery", () => {
     expect(query).not.toHaveProperty("transactionType");
     expect(query).not.toHaveProperty("transactionMethod");
     expect(query).not.toHaveProperty("current_session");
+  });
+});
+
+describe("toSessionTransactionsQuery", () => {
+  /** A session picked in the session history. */
+  const historySessionId = 1101;
+
+  it("asks for that session only, with no dates, store or transaction number", () => {
+    expect(
+      toSessionTransactionsQuery(getSessionTransactionsFilterDefaults(), historySessionId),
+    ).toEqual({ session: 1101 });
+  });
+
+  it("sends the payment method and the type, renamed to API params", () => {
+    const query = toSessionTransactionsQuery(
+      { transactionMethod: "cash", transactionType: "refund" },
+      historySessionId,
+    );
+    expect(query).toEqual({ session: 1101, payment_method: "cash", type: "refund" });
+    expect(query).not.toHaveProperty("transactionMethod");
+    expect(query).not.toHaveProperty("transactionType");
+  });
+
+  it("omits a blank filter", () => {
+    expect(
+      toSessionTransactionsQuery(
+        { transactionMethod: "", transactionType: "sell" },
+        historySessionId,
+      ),
+    ).toEqual({ session: 1101, type: "sell" });
   });
 });

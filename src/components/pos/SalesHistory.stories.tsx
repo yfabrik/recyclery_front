@@ -1,15 +1,17 @@
-import type { SalesHistoryStatsDto } from "@recyclerie/api/responses/salesTransactions";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { expect, fn, spyOn, userEvent, waitFor, within } from "storybook/test";
-import { PAYMENT_METHOD_VALUES } from "../../constants/paymentMethods";
-import { TRANSACTION_TYPE_VALUES } from "../../constants/transactionTypes";
 import type { CashSession, TransactionModel } from "../../interfaces/Models";
-import { roundCurrency } from "../../services/cartService";
 import { readBreakdownCard } from "../../stories/breakdownCard";
 import { installFakeServer, ok, restoreAxios } from "../../stories/fakeAxios";
 import { mockCategories } from "../../stories/fixtures";
+import {
+  historyStatsOf,
+  matchesListQuery,
+  transactionListResponse,
+  type TransactionListParams,
+} from "../../stories/fixtures/salesTransactionsServer";
 import { getSaleHistoryFilterFormDefaults } from "../../services/schema/sale";
 import { SalesHistory } from "./SalesHistory";
 
@@ -101,57 +103,6 @@ const listTransactions = fn();
 /** Params of every `GET /api/sales-transactions/stats/history` the story serves. */
 const historyStats = fn();
 
-const listResponse = (rows: TransactionModel[]) =>
-  Promise.resolve({
-    data: {
-      success: true,
-      data: rows,
-      pagination: {
-        total: rows.length,
-        page: 1,
-        perPage: 50,
-        totalPages: 1,
-        hasNext: false,
-        hasPrevious: false,
-      },
-    },
-  });
-
-type ListParams = {
-  session?: number;
-  payment_method?: string;
-  type?: string;
-};
-
-/** Like the server: `session` narrows to that session, without it it's the whole Store. */
-const matches = (params: ListParams) => (tx: TransactionModel) =>
-  (params.session == null || tx.cash_session_id === params.session) &&
-  (!params.payment_method || tx.payment_method === params.payment_method) &&
-  (!params.type || tx.transactionType === params.type);
-
-/** One row per key that occurs, largest count first, ties in enum order; Refunds negative. */
-const breakdown = <K extends string>(
-  rows: TransactionModel[],
-  keyOf: (tx: TransactionModel) => K,
-  order: readonly K[],
-) =>
-  order
-    .map((key) => {
-      const matching = rows.filter((tx) => keyOf(tx) === key);
-      const amount = matching.reduce(
-        (sum, tx) => sum + (tx.transactionType === "refund" ? -tx.total_amount : tx.total_amount),
-        0,
-      );
-      return { key, count: matching.length, amount: roundCurrency(amount) };
-    })
-    .filter((row) => row.count > 0)
-    .sort((a, b) => b.count - a.count);
-
-const statsOf = (rows: TransactionModel[]): SalesHistoryStatsDto => ({
-  by_transaction_type: breakdown(rows, (tx) => tx.transactionType, TRANSACTION_TYPE_VALUES),
-  by_payment_method: breakdown(rows, (tx) => tx.payment_method, PAYMENT_METHOD_VALUES),
-});
-
 const idIn = (url: string, pattern: RegExp) => {
   const match = pattern.exec(url);
   return match ? Number(match[1]) : null;
@@ -171,15 +122,15 @@ const mockApi = ({ empty }: { empty: boolean }) => {
 
   installFakeServer({
     get: (url, config) => {
-      const params: ListParams = config?.params ?? {};
+      const params: TransactionListParams = config?.params ?? {};
       if (url === "/api/categories") return ok(mockCategories);
       if (url === "/api/sales-transactions") {
         listTransactions(params);
-        return listResponse(rows.filter(matches(params)));
+        return transactionListResponse(rows.filter(matchesListQuery(params)), params.page);
       }
       if (url === "/api/sales-transactions/stats/history") {
         historyStats(params);
-        return ok(statsOf(rows.filter(matches(params))));
+        return ok(historyStatsOf(rows.filter(matchesListQuery(params))));
       }
       const refundsOf = find(idIn(url, /^\/api\/sales-transactions\/(\d+)\/refunds$/));
       if (refundsOf) return ok({ refunds: [], parent: refundsOf });

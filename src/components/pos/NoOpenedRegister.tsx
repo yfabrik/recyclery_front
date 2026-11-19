@@ -1,4 +1,4 @@
-import { AccountBalance, History, Print, Storefront } from "@mui/icons-material";
+import { AccountBalance, History, Print, ReceiptLong, Storefront } from "@mui/icons-material";
 import {
     Avatar,
     Box,
@@ -34,9 +34,11 @@ import {
     getCashSessionStatusColor,
     getCashSessionStatusLabel,
 } from "../../constants/cashSessionStatuses";
+import { sessionHistoryLabel } from "../../utils/cashSessionLabels";
 import { useBilanCaissePrint } from "../BilanCaissePrint";
 import { OpenCaisseForm, type OpenCaisseFormValues } from "../forms/OpenCaisseForm";
 import { Loading } from "../Loading";
+import { SessionTransactionsDialog } from "./SessionTransactionsDialog";
 import { openCaissePayloadFromForm } from "../../services/mapper/caisse";
 import type { OpenCaisseFormOutput } from "../../services/schema/caisse";
 import {
@@ -254,6 +256,9 @@ interface historyDialogProps {
 }
 const HistoryDialog = ({ open, onClose, register }: historyDialogProps) => {
     const [isPrinting, setIsPrinting] = useState(false);
+    // Kept while its dialog closes, so the title doesn't empty during the transition.
+    const [transactionsSession, setTransactionsSession] = useState<CashSession | null>(null);
+    const [transactionsOpen, setTransactionsOpen] = useState(false);
     const { triggerPrintBilanCaisse, bilanCaissePrintNode } = useBilanCaissePrint();
     const sessions = useQuery({
         queryKey: ["sessions", { registerId: register.id }],
@@ -283,6 +288,11 @@ const HistoryDialog = ({ open, onClose, register }: historyDialogProps) => {
         }
     };
 
+    const handleShowTransactions = (session: CashSession) => {
+        setTransactionsSession(session);
+        setTransactionsOpen(true);
+    };
+
     return (<>
         <Dialog
             open={open}
@@ -304,10 +314,7 @@ const HistoryDialog = ({ open, onClose, register }: historyDialogProps) => {
                                     <ListItemText
                                         primary={
                                             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                                                <span>{`Session #${session.id} - ${session.createdAt
-                                                        ? new Date(session.createdAt).toLocaleString("fr-FR")
-                                                        : "—"
-                                                    } -> ${session.closed_at ? new Date(session.closed_at).toLocaleString("fr-FR") : "Pas fermée"}`}</span>
+                                                <span>{sessionHistoryLabel(session)}</span>
                                                 <Chip
                                                     size="small"
                                                     label={getCashSessionStatusLabel(session.status)}
@@ -320,14 +327,23 @@ const HistoryDialog = ({ open, onClose, register }: historyDialogProps) => {
                                                 : "—"
                                             }`}
                                     />
-                                    <Button
-                                        size="small"
-                                        startIcon={<Print />}
-                                        disabled={isPrinting}
-                                        onClick={() => handleReprintSummary(session)}
-                                    >
-                                        {isPrinting ? "Impression..." : "Réimprimer bilan"}
-                                    </Button>
+                                    <Box sx={{ display: "flex", flexShrink: 0, gap: 1 }}>
+                                        <Button
+                                            size="small"
+                                            startIcon={<ReceiptLong />}
+                                            onClick={() => handleShowTransactions(session)}
+                                        >
+                                            Voir les transactions
+                                        </Button>
+                                        <Button
+                                            size="small"
+                                            startIcon={<Print />}
+                                            disabled={isPrinting}
+                                            onClick={() => handleReprintSummary(session)}
+                                        >
+                                            {isPrinting ? "Impression..." : "Réimprimer bilan"}
+                                        </Button>
+                                    </Box>
                                 </ListItem>
                             ))}
                         </List>
@@ -338,6 +354,14 @@ const HistoryDialog = ({ open, onClose, register }: historyDialogProps) => {
                 <Button onClick={onClose}>Fermer</Button>
             </DialogActions>
         </Dialog>
+        {transactionsSession && (
+            <SessionTransactionsDialog
+                open={transactionsOpen}
+                onClose={() => setTransactionsOpen(false)}
+                session={transactionsSession}
+                registerName={register.name}
+            />
+        )}
         {bilanCaissePrintNode}
     </>
     )

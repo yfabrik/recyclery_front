@@ -45,6 +45,20 @@ export const saleHistoryFilterFormSchema =z.object({
 export type SaleHistoryFilterFormValues = z.infer<typeof saleHistoryFilterFormSchema>;
 export type SaleHistoryFilterFormInput = z.input<typeof saleHistoryFilterFormSchema>;
 
+/**
+ * Filters of a session's transactions, opened from the session history. They live in
+ * the dialog's own state, not the URL: see `toSessionTransactionsQuery`.
+ */
+export type SessionTransactionsFilterValues = Pick<
+  SaleHistoryFilterFormValues,
+  "transactionMethod" | "transactionType"
+>;
+
+export const getSessionTransactionsFilterDefaults = (): SessionTransactionsFilterValues => ({
+  transactionMethod: "",
+  transactionType: "",
+});
+
 export const getSaleHistoryFilterFormDefaults = (): SaleHistoryFilterFormValues => {
   const today = new Date();
   return {
