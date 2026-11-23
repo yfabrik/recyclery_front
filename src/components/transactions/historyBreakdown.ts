@@ -6,8 +6,8 @@ import { getTransactionType } from "../../constants/transactionTypes";
 import { formatCurrency, roundCurrency } from "../../services/cartService";
 
 /** One line of a breakdown card: what it counts, how many transactions, how much. */
-export type BreakdownRow = {
-  key: string;
+export type BreakdownRow<K extends string = string> = {
+  key: K;
   label: string;
   icon?: ReactElement | undefined;
   color?: NonNullable<ChipProps["color"]> | undefined;
@@ -28,25 +28,26 @@ export const breakdownTotal = (
   amount: roundCurrency(rows.reduce((sum, row) => sum + row.amount, 0)),
 });
 
-type Described = Pick<BreakdownRow, "label" | "icon" | "color">;
+/** How a row shows its key: its label, and its icon in its colour. */
+type KeyLabelAndIcon = Pick<BreakdownRow, "label" | "icon" | "color">;
 
 const toRows = <K extends string>(
   rows: readonly { key: K; count: number; amount: number }[],
-  describe: (key: K) => Described | undefined,
-): BreakdownRow[] =>
+  labelAndIconOf: (key: K) => KeyLabelAndIcon | undefined,
+): BreakdownRow<K>[] =>
   rows.map(({ key, count, amount }) => {
-    const described = describe(key);
+    const shown = labelAndIconOf(key);
     return {
       key,
-      label: described?.label ?? key,
-      icon: described?.icon,
-      color: described?.color,
+      label: shown?.label ?? key,
+      icon: shown?.icon,
+      color: shown?.color,
       count,
       amount,
     };
   });
 
-/** The "Moyens de paiement" rows, in the server's order (a split payment is "Mixte"). */
+/** The "Moyens de paiement" rows, in the server's order (a mixed payment is "Mixte"). */
 export const paymentMethodBreakdown = (rows: SalesHistoryStatsDto["by_payment_method"]) =>
   toRows(rows, getPaymentMethod);
 

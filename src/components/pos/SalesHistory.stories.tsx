@@ -1,17 +1,13 @@
+import { refundDataSchema } from "@recyclerie/api/schemas/salesTransactions";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { expect, fn, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
 import type { CashSession, TransactionModel } from "../../interfaces/Models";
 import { readBreakdownCard } from "../../stories/breakdownCard";
 import { installFakeServer, ok, restoreAxios } from "../../stories/fakeAxios";
 import { mockCategories } from "../../stories/fixtures";
-import {
-  historyStatsOf,
-  matchesListQuery,
-  transactionListResponse,
-  type TransactionListParams,
-} from "../../stories/fixtures/salesTransactionsServer";
+import { createTransactionListRoutes } from "../../stories/fixtures/salesTransactionsServer";
 import { getSaleHistoryFilterFormDefaults } from "../../services/schema/sale";
 import { SalesHistory } from "./SalesHistory";
 
@@ -98,10 +94,12 @@ const otherRegisterTransaction: TransactionModel = {
   },
 };
 
-/** Params of every `GET /api/sales-transactions` the story serves. */
-const listTransactions = fn();
-/** Params of every `GET /api/sales-transactions/stats/history` the story serves. */
-const historyStats = fn();
+/** The list and its breakdown, over the fake server's rows. */
+const transactionList = createTransactionListRoutes();
+const { lastListParams, lastStatsParams, lastListQuery } = transactionList;
+
+/** What the fake server reads of a refund's body. */
+const refundBodySchema = refundDataSchema.pick({ cash_session_id: true, payment_method: true });
 
 const idIn = (url: string, pattern: RegExp) => {
   const match = pattern.exec(url);
@@ -114,24 +112,16 @@ const idIn = (url: string, pattern: RegExp) => {
  * or cancelling changes what the list and the breakdown return next.
  */
 const mockApi = ({ empty }: { empty: boolean }) => {
-  listTransactions.mockClear();
-  historyStats.mockClear();
+  transactionList.clear();
   let rows = empty ? [] : [sessionTransaction, otherRegisterTransaction];
   let nextId = 3001;
   const find = (id: number | null) => rows.find((tx) => tx.id === id);
 
   installFakeServer({
     get: (url, config) => {
-      const params: TransactionListParams = config?.params ?? {};
       if (url === "/api/categories") return ok(mockCategories);
-      if (url === "/api/sales-transactions") {
-        listTransactions(params);
-        return transactionListResponse(rows.filter(matchesListQuery(params)), params.page);
-      }
-      if (url === "/api/sales-transactions/stats/history") {
-        historyStats(params);
-        return ok(historyStatsOf(rows.filter(matchesListQuery(params))));
-      }
+      const listed = transactionList.get(url, config, rows);
+      if (listed) return listed;
       const refundsOf = find(idIn(url, /^\/api\/sales-transactions\/(\d+)\/refunds$/));
       if (refundsOf) return ok({ refunds: [], parent: refundsOf });
       const detail = find(idIn(url, /^\/api\/sales-transactions\/(\d+)$/));
@@ -141,7 +131,7 @@ const mockApi = ({ empty }: { empty: boolean }) => {
     post: (url, _config, body) => {
       const sale = find(idIn(url, /^\/api\/sales-transactions\/(\d+)\/refunds$/));
       if (!sale) return Promise.reject(new Error(`Unhandled POST ${url}`));
-      const data = body as { cash_session_id: number; payment_method: TransactionModel["payment_method"] };
+      const data = refundBodySchema.parse(body);
       // Refunds the whole Sale, whatever lines the form sent.
       const refund: TransactionModel = {
         ...sale,
@@ -199,18 +189,6 @@ type Story = StoryObj<typeof meta>;
 
 /** The filter form waits 1 s after a change before it applies it. */
 const DEBOUNCE_TIMEOUT = { timeout: 4000 };
-
-const lastListParams = (): Record<string, unknown> =>
-  listTransactions.mock.lastCall?.[0] ?? {};
-
-const lastStatsParams = (): Record<string, unknown> =>
-  historyStats.mock.lastCall?.[0] ?? {};
-
-/** The list's last query, less what only the list reads (`include`, `page`). */
-const lastListQuery = () => {
-  const { include: _include, page: _page, ...query } = lastListParams();
-  return query;
-};
 
 const breakdownCards = (canvasElement: HTMLElement) => ({
   payments: () => readBreakdownCard(canvasElement, "Moyens de paiement"),
@@ -270,10 +248,10 @@ export const ExportFollowsTheSwitch: Story = {
     await canvas.findByText("2001");
 
     const exportWith = async (option: string) => {
-      listTransactions.mockClear();
+      transactionList.listRequests.mockClear();
       await userEvent.click(canvas.getByRole("button", { name: "Exporter CSV" }));
       await userEvent.click(await body.findByText(option));
-      await waitFor(() => expect(listTransactions).toHaveBeenCalled());
+      await waitFor(() => expect(transactionList.listRequests).toHaveBeenCalled());
       return lastListParams();
     };
 
