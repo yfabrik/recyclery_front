@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { MiB } from "../../stories/fixtures/bytes";
+import { normalizeMoneyText } from "../../stories/matchCurrency";
 import { databaseLine } from "./databaseLine";
 
-// Intl puts a no-break space (U+00A0 or U+202F) between a size and its unit.
-const plain = (text: string) => text.replace(/[\u202f\u00a0]/g, " ");
-
-const MiB = 1024 * 1024;
-
+// Intl puts a no-break space (U+00A0 or U+202F) between a size and its unit;
+// `normalizeMoneyText` turns it into a plain space.
 describe("databaseLine", () => {
   it("names MariaDB, its version and its sizes", () => {
     expect(
-      plain(
+      normalizeMoneyText(
         databaseLine({
           status: "success",
           data: {
@@ -25,7 +24,7 @@ describe("databaseLine", () => {
 
   it("names SQLite, its version and its sizes", () => {
     expect(
-      plain(
+      normalizeMoneyText(
         databaseLine({
           status: "success",
           data: {

@@ -194,14 +194,19 @@ const BYTE_UNITS = ["byte", "kilobyte", "megabyte", "gigabyte"] as const;
 /** A byte count in steps of 1 024, French units: "900 o", "512,3 ko", "18,1 Mo", "1,3 Go". */
 export const formatBytes = (bytes: number) => {
   let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < BYTE_UNITS.length - 1) {
+  let unitIndex = 0;
+  // Compare the value as shown, rounded to one decimal, so that 1 048 575
+  // reads "1 Mo", not "1 024 ko".
+  while (
+    Math.round(value * 10) / 10 >= 1024 &&
+    unitIndex < BYTE_UNITS.length - 1
+  ) {
     value /= 1024;
-    unit++;
+    unitIndex++;
   }
   return new Intl.NumberFormat("fr-FR", {
     style: "unit",
-    unit: BYTE_UNITS[unit],
+    unit: BYTE_UNITS[unitIndex],
     maximumFractionDigits: 1,
   }).format(value);
 };

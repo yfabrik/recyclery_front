@@ -1,26 +1,41 @@
 import { List } from "@mui/material";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import type { SystemDatabaseResponse } from "@recyclerie/api/responses/system";
+import type { SystemDatabaseDto } from "@recyclerie/api/responses/system";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { expect, within } from "storybook/test";
-import axiosInstance from "../../services/api/axios";
+import {
+  apiError,
+  installFakeServer,
+  ok,
+  restoreAxios,
+} from "../../stories/fakeAxios";
+import { MiB } from "../../stories/fixtures/bytes";
 import { DatabaseInfoItem } from "./DatabaseInfoItem";
 
-type Respond = () => Promise<{ data: SystemDatabaseResponse }>;
+/** `GET /api/system/database` answers with this database. */
+const answer = (database: SystemDatabaseDto) => () => ok(database);
 
-const MiB = 1024 * 1024;
+interface StoryWrapperProps {
+  /** What the server answers to `GET /api/system/database`. */
+  respond: () => Promise<unknown>;
+}
 
-const answer =
-  (data: SystemDatabaseResponse["data"]): Respond =>
-  () =>
-    Promise.resolve({ data: { success: true, data } });
-
-// `respond` is read by the mock installed in `beforeEach`, before the story renders.
-function StoryWrapper(_props: { respond: Respond }) {
+function StoryWrapper({ respond }: StoryWrapperProps) {
   const [queryClient] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   );
+  // Installed synchronously during the first render: see `stories/fakeAxios`.
+  useState(() => {
+    installFakeServer({
+      get: (url) =>
+        url === "/api/system/database"
+          ? respond()
+          : apiError(404, `Unhandled GET ${url}`),
+    });
+    return null;
+  });
+  useEffect(() => restoreAxios, []);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -42,16 +57,6 @@ const meta = {
           'The "Base de données" line of the Settings page. Mocks `GET /api/system/database`.',
       },
     },
-  },
-  beforeEach: ({ args }) => {
-    const originalGet = axiosInstance.get.bind(axiosInstance);
-    axiosInstance.get = ((url: string, config?: unknown) =>
-      url === "/api/system/database"
-        ? args.respond()
-        : originalGet(url, config as never)) as typeof axiosInstance.get;
-    return () => {
-      axiosInstance.get = originalGet;
-    };
   },
 } satisfies Meta<typeof StoryWrapper>;
 
