@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { FormProvider, useFieldArray, useForm } from "react-hook-form";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import {
   cartFormSchema,
   emptyPaymentSplit,
@@ -33,7 +33,11 @@ import {
   makeSellTransaction,
   multiPayForm,
 } from "../../stories/fixtures/posCart";
-import { normalizeMoneyText } from "../../stories/matchCurrency";
+import {
+  matchFormattedCurrency,
+  normalizeMoneyText,
+} from "../../stories/matchCurrency";
+import { firstCallArg, storySpy } from "../../stories/storySpy";
 import { PaymentPanel } from "./PaymentPanel";
 
 type HarnessProps = {
@@ -41,23 +45,9 @@ type HarnessProps = {
   onSubmit?: (data: CartFormOutput) => void;
 };
 
-type SubmitSpy = ReturnType<typeof fn>;
-
-const SUBMIT_SPY_KEY = "__posPaymentSubmitSpy";
-
-const getSubmitSpy = () =>
-  (globalThis as unknown as Record<string, SubmitSpy | undefined>)[SUBMIT_SPY_KEY];
-
-const setSubmitSpy = (spy: SubmitSpy) => {
-  (globalThis as unknown as Record<string, SubmitSpy | undefined>)[SUBMIT_SPY_KEY] =
-    spy;
-};
-
-const createSubmitSpy = () => {
-  const onSubmit = fn((data: CartFormOutput) => data).mockName("onSubmit");
-  setSubmitSpy(onSubmit);
-  return onSubmit as (data: CartFormOutput) => void;
-};
+const submitSpy = storySpy<(data: CartFormOutput) => void>("onSubmit");
+/** The till's "create the Sale" request body (`/api/sales-transactions`). */
+const sellSpy = storySpy<(body: unknown) => void>("createSell");
 
 /** The till's form: validated by the cart schema, like `useCheckoutFormCore`. */
 function PaymentPanelHarness({ defaults, onSubmit }: HarnessProps) {
@@ -129,8 +119,7 @@ const typeAmount = async (row: Canvas, amount: string) => {
   await expect(field).toHaveValue(Number(amount));
 };
 
-const submittedPayload = () =>
-  getSubmitSpy()!.mock.calls[0]?.[0] as CartFormOutput;
+const submittedPayload = () => firstCallArg(submitSpy.get());
 
 /** The till's submit button, whatever it reads. */
 const submitButton = (canvas: Canvas) =>
@@ -199,7 +188,7 @@ export const GlobalPromoExactPaySubmit: Story = {
       defaults={buildCartForm(fractionalGlobalPromoCart, {
         global_promotion: { type: "percent", value: 10 },
       })}
-      onSubmit={createSubmitSpy()}
+      onSubmit={submitSpy.create()}
     />
   ),
   play: async ({ canvasElement }) => {
@@ -210,8 +199,7 @@ export const GlobalPromoExactPaySubmit: Story = {
     await expect(submit).toBeEnabled();
     await userEvent.click(submit);
 
-    const onSubmit = getSubmitSpy()!;
-    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    await waitFor(() => expect(submitSpy.get()).toHaveBeenCalled());
     const payload = submittedPayload();
     expect(payload.global_promotion).toEqual({ type: "percent", value: 10 });
     expect(
@@ -247,7 +235,7 @@ export const CardCustomerPicksCarteBancaire: Story = {
         ...fractionalGlobalPromo10Form,
         payment_splits: [emptyPaymentSplit()],
       }}
-      onSubmit={createSubmitSpy()}
+      onSubmit={submitSpy.create()}
     />
   ),
   play: async ({ canvasElement }) => {
@@ -278,7 +266,7 @@ export const CardCustomerPicksCarteBancaire: Story = {
     await expect(submit).toHaveClass("MuiButton-colorPrimary");
 
     await userEvent.click(submit);
-    await waitFor(() => expect(getSubmitSpy()).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(submitSpy.get()).toHaveBeenCalledTimes(1));
     const payload = submittedPayload();
     expect(payload.payment_splits).toEqual([
       { method: "card", amount: DUE_20_98 },
@@ -301,7 +289,7 @@ export const AmountWithoutModeIsRefused: Story = {
         ...fractionalGlobalPromo10Form,
         payment_splits: [emptyPaymentSplit()],
       }}
-      onSubmit={createSubmitSpy()}
+      onSubmit={submitSpy.create()}
     />
   ),
   play: async ({ canvasElement }) => {
@@ -325,7 +313,7 @@ export const AmountWithoutModeIsRefused: Story = {
     await expect(submit).toHaveClass("MuiButton-colorSuccess");
 
     await userEvent.click(submit);
-    await waitFor(() => expect(getSubmitSpy()).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(submitSpy.get()).toHaveBeenCalledTimes(1));
     expect(submittedPayload().payment_splits).toEqual([
       { method: "cash", amount: DUE_20_98 },
     ]);
@@ -337,7 +325,7 @@ export const CashAndCardPickedByTile: Story = {
   render: () => (
     <PaymentPanelHarness
       defaults={{ ...multiPayForm, payment_splits: [emptyPaymentSplit()] }}
-      onSubmit={createSubmitSpy()}
+      onSubmit={submitSpy.create()}
     />
   ),
   play: async ({ canvasElement }) => {
@@ -374,7 +362,7 @@ export const CashAndCardPickedByTile: Story = {
     );
 
     await userEvent.click(submit);
-    await waitFor(() => expect(getSubmitSpy()).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(submitSpy.get()).toHaveBeenCalledTimes(1));
     const payload = submittedPayload();
     expect(payload.payment_splits).toEqual([
       { method: "cash", amount: 10 },
@@ -399,7 +387,7 @@ export const ThreeModesReadPaiementMixte: Story = {
           { method: "card", amount: 5 },
         ],
       }}
-      onSubmit={createSubmitSpy()}
+      onSubmit={submitSpy.create()}
     />
   ),
   play: async ({ canvasElement }) => {
@@ -419,7 +407,7 @@ export const ThreeModesReadPaiementMixte: Story = {
     await expect(submit).toHaveClass("MuiButton-colorPrimary");
 
     await userEvent.click(submit);
-    await waitFor(() => expect(getSubmitSpy()).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(submitSpy.get()).toHaveBeenCalledTimes(1));
     expect(submittedPayload().payment_splits).toEqual([
       { method: "cash", amount: 5 },
       { method: "card", amount: 5 },
@@ -445,7 +433,7 @@ export const GiftCardRowShowsChip: Story = {
           },
         ],
       }}
-      onSubmit={createSubmitSpy()}
+      onSubmit={submitSpy.create()}
     />
   ),
   play: async ({ canvasElement }) => {
@@ -453,12 +441,7 @@ export const GiftCardRowShowsChip: Story = {
     const giftCardRow = paymentRow(canvas, 2);
 
     await expect(
-      giftCardRow.getByText(
-        (_, element) =>
-          element?.classList.contains("MuiChip-label") === true &&
-          normalizeMoneyText(element.textContent ?? "") ===
-            normalizeMoneyText(`Avoir: GC-0042 - ${formatCurrency(50)}`),
-      ),
+      giftCardRow.getByText(matchFormattedCurrency(50, "Avoir: GC-0042 - ")),
     ).toBeInTheDocument();
     await expect(
       giftCardRow.queryByRole("group", { name: "Mode de paiement" }),
@@ -479,7 +462,7 @@ export const GiftCardRowShowsChip: Story = {
     );
     await expect(submit).toHaveClass("MuiButton-colorSecondary");
     await userEvent.click(submit);
-    await waitFor(() => expect(getSubmitSpy()).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(submitSpy.get()).toHaveBeenCalledTimes(1));
     expect(buildTransactionBody(submittedPayload(), 101).payments).toEqual([
       { method: "giftcard", amount: DUE_20_98, gift_card_code: "GC-0042" },
     ]);
@@ -567,11 +550,7 @@ function TillHarness({ onSell }: { onSell: (body: unknown) => void }) {
 
 /** After a Sale the till is back to one new Payment: no mode pre-selected, no amount. */
 export const TillBackToEmptyPaymentAfterSale: Story = {
-  render: () => {
-    const onSell = fn().mockName("createSell");
-    setSubmitSpy(onSell);
-    return <TillHarness onSell={onSell} />;
-  },
+  render: () => <TillHarness onSell={sellSpy.create()} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const due = roundCurrency(getCartTotal(fractionalGlobalPromoCart));
@@ -592,15 +571,16 @@ export const TillBackToEmptyPaymentAfterSale: Story = {
         "enabled",
       ),
     );
-    const onSell = getSubmitSpy()!;
+    const onSell = sellSpy.get();
     await waitFor(() => expect(onSell).toHaveBeenCalledTimes(1));
-    expect(
-      (onSell.mock.calls[0]?.[0] as ReturnType<typeof buildTransactionBody>)
-        .payments,
-    ).toEqual([
-      { method: "cash", amount: 20, gift_card_code: undefined },
-      { method: "card", amount: roundCurrency(due - 20), gift_card_code: undefined },
-    ]);
+    await expect(onSell).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payments: [
+          { method: "cash", amount: 20, gift_card_code: undefined },
+          { method: "card", amount: roundCurrency(due - 20), gift_card_code: undefined },
+        ],
+      }),
+    );
 
     await waitFor(() =>
       expect(canvas.queryByRole("group", { name: "Paiement 2" })).toBeNull(),

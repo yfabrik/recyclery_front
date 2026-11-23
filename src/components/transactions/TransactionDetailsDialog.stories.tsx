@@ -24,6 +24,12 @@ import {
   matchFormattedCurrency,
   normalizeMoneyText,
 } from "../../stories/matchCurrency";
+import {
+  getPaymentChips,
+  paymentChipText,
+  paymentChipTexts,
+} from "../../stories/paymentChips";
+import { firstCallArg, storySpy } from "../../stories/storySpy";
 import { TransactionDetailsDialog } from "./TransactionDetailsDialog";
 
 type HarnessProps = {
@@ -34,17 +40,7 @@ type HarnessProps = {
   onSubmit?: (data: CartFormOutput) => void;
 };
 
-type SubmitSpy = ReturnType<typeof fn>;
-
-const SUBMIT_SPY_KEY = "__posEditSubmitSpy";
-
-const getSubmitSpy = () =>
-  (globalThis as unknown as Record<string, SubmitSpy | undefined>)[SUBMIT_SPY_KEY];
-
-const setSubmitSpy = (spy: SubmitSpy) => {
-  (globalThis as unknown as Record<string, SubmitSpy | undefined>)[SUBMIT_SPY_KEY] =
-    spy;
-};
+const submitSpy = storySpy<(data: CartFormOutput) => void>("onSubmit");
 
 /** Dialog portals to document.body — locate portal there, then scope to dialog. */
 const dialogScreen = (canvasElement: HTMLElement) => {
@@ -221,16 +217,9 @@ export const EditChangePromoUpdatesDue: Story = {
 };
 
 export const EditSaveSuccess: Story = {
-  render: () => {
-    const onSubmit = fn((data: CartFormOutput) => data).mockName("onSubmit");
-    setSubmitSpy(onSubmit);
-    return (
-      <DialogHarness
-        form={globalPromo33Form}
-        onSubmit={onSubmit as (data: CartFormOutput) => void}
-      />
-    );
-  },
+  render: () => (
+    <DialogHarness form={globalPromo33Form} onSubmit={submitSpy.create()} />
+  ),
   play: async ({ canvasElement }) => {
     const screen = await waitFor(() => dialogScreen(canvasElement));
     await waitFor(() =>
@@ -242,27 +231,22 @@ export const EditSaveSuccess: Story = {
       screen.getByRole("button", { name: /Enregistrer/i }),
     );
 
-    const onSubmit = getSubmitSpy()!;
+    const onSubmit = submitSpy.get();
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
-    const payload = onSubmit.mock.calls[0]?.[0] as CartFormOutput;
-    const mapped = buildUpdateTransactionBody(payload, 101);
+    const mapped = buildUpdateTransactionBody(firstCallArg(onSubmit), 101);
     expect(mapped.global_promotion).toBe(33);
     expect(mapped.total_amount).toBe(4.02);
   },
 };
 
 export const EditUnderpayDoesNotSubmit: Story = {
-  render: () => {
-    const onSubmit = fn((data: CartFormOutput) => data).mockName("onSubmit");
-    setSubmitSpy(onSubmit);
-    return (
-      <DialogHarness
-        form={globalPromo33Form}
-        underpay
-        onSubmit={onSubmit as (data: CartFormOutput) => void}
-      />
-    );
-  },
+  render: () => (
+    <DialogHarness
+      form={globalPromo33Form}
+      underpay
+      onSubmit={submitSpy.create()}
+    />
+  ),
   play: async ({ canvasElement }) => {
     const screen = await waitFor(() => dialogScreen(canvasElement));
     const save = await waitFor(() =>
@@ -272,7 +256,7 @@ export const EditUnderpayDoesNotSubmit: Story = {
     await userEvent.click(save);
 
     await new Promise((r) => setTimeout(r, 300));
-    expect(getSubmitSpy()).not.toHaveBeenCalled();
+    expect(submitSpy.get()).not.toHaveBeenCalled();
   },
 };
 
@@ -309,18 +293,6 @@ const storeCreditPartPayForm = buildCartForm(fractionalGlobalPromoCart, {
   ],
 });
 
-const chipText = (label: string, amount: number) =>
-  normalizeMoneyText(`${label} · ${formatCurrency(amount)}`);
-
-/** The Payment chips of the dialog, in order, as normalized text. */
-const paymentChips = (screen: ReturnType<typeof within>) =>
-  within(screen.getByRole("list", { name: "Paiements" })).getAllByRole(
-    "listitem",
-  );
-
-const chipTexts = (chips: HTMLElement[]) =>
-  chips.map((chip) => normalizeMoneyText(chip.textContent ?? ""));
-
 export const ReadOnlyCashAndCardShowsChips: Story = {
   render: () => <DialogHarness form={multiPayForm} editable={false} />,
   play: async ({ canvasElement }) => {
@@ -331,11 +303,12 @@ export const ReadOnlyCashAndCardShowsChips: Story = {
       ).toBeInTheDocument(),
     );
 
-    const chips = await waitFor(() => paymentChips(screen));
-    await expect(chipTexts(chips)).toEqual([
-      chipText("Espèces", 10),
-      chipText("Carte bancaire", 5),
+    const chips = await waitFor(() => getPaymentChips(screen));
+    await expect(paymentChipTexts(chips)).toEqual([
+      paymentChipText("Espèces", 10),
+      paymentChipText("Carte bancaire", 5),
     ]);
+    // The icons are decorative (aria-hidden, no accessible name): only their test id finds them.
     await expect(
       within(chips[0]!).getByTestId("PaymentsIcon"),
     ).toBeInTheDocument();
@@ -365,10 +338,10 @@ export const ReadOnlyStoreCreditShowsAvoirChip: Story = {
   ),
   play: async ({ canvasElement }) => {
     const screen = await waitFor(() => dialogScreen(canvasElement));
-    const chips = await waitFor(() => paymentChips(screen));
-    await expect(chipTexts(chips)).toEqual([
-      chipText("Avoir", 15),
-      chipText("Carte bancaire", 5.98),
+    const chips = await waitFor(() => getPaymentChips(screen));
+    await expect(paymentChipTexts(chips)).toEqual([
+      paymentChipText("Avoir", 15),
+      paymentChipText("Carte bancaire", 5.98),
     ]);
     await expect(
       within(chips[0]!).getByTestId("CardGiftcardIcon"),
@@ -407,16 +380,9 @@ export const EditShowsEditablePaymentRows: Story = {
 
 /** Saved Payments keep their mode; a Payment added in the dialog starts empty, like at the till. */
 export const EditAddedPaymentNeedsMode: Story = {
-  render: () => {
-    const onSubmit = fn((data: CartFormOutput) => data).mockName("onSubmit");
-    setSubmitSpy(onSubmit);
-    return (
-      <DialogHarness
-        form={multiPayForm}
-        onSubmit={onSubmit as (data: CartFormOutput) => void}
-      />
-    );
-  },
+  render: () => (
+    <DialogHarness form={multiPayForm} onSubmit={submitSpy.create()} />
+  ),
   play: async ({ canvasElement }) => {
     const screen = await waitFor(() => dialogScreen(canvasElement));
     const row = (position: number) =>
@@ -442,13 +408,13 @@ export const EditAddedPaymentNeedsMode: Story = {
         row(3).getByText("Choisissez le mode de paiement"),
       ).toBeInTheDocument(),
     );
-    expect(getSubmitSpy()).not.toHaveBeenCalled();
+    const onSubmit = submitSpy.get();
+    expect(onSubmit).not.toHaveBeenCalled();
 
     await userEvent.click(row(3).getByRole("button", { name: "Chèque" }));
     await userEvent.click(save);
-    const onSubmit = getSubmitSpy()!;
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    const payload = onSubmit.mock.calls[0]?.[0] as CartFormOutput;
+    const payload = firstCallArg(onSubmit);
     expect(buildUpdateTransactionBody(payload, 101).payments).toEqual([
       { method: "cash", amount: 10, gift_card_code: undefined },
       { method: "card", amount: 5, gift_card_code: undefined },

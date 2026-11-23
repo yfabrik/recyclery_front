@@ -1,7 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
-import { formatCurrency } from "../../services/cartService";
-import { normalizeMoneyText } from "../../stories/matchCurrency";
+import {
+  getPaymentChips,
+  paymentChipText,
+  paymentChipTexts,
+} from "../../stories/paymentChips";
 import { PaymentChips } from "./PaymentChips";
 
 const meta = {
@@ -14,14 +17,6 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const chipTexts = (list: HTMLElement) =>
-  within(list)
-    .getAllByRole("listitem")
-    .map((item) => normalizeMoneyText(item.textContent ?? ""));
-
-const chipText = (label: string, amount: number) =>
-  normalizeMoneyText(`${label} · ${formatCurrency(amount)}`);
-
 export const OneChipPerPaymentMethod: Story = {
   args: {
     payments: [
@@ -33,17 +28,17 @@ export const OneChipPerPaymentMethod: Story = {
     ],
   },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const list = canvas.getByRole("list", { name: "Paiements" });
-    await expect(chipTexts(list)).toEqual([
-      chipText("Espèces", 10),
-      chipText("Carte bancaire", 20.98),
-      chipText("Chèque", 5),
-      chipText("Virement", 7.5),
-      chipText("Avoir", 15),
+    const chips = getPaymentChips(within(canvasElement));
+    await expect(paymentChipTexts(chips)).toEqual([
+      paymentChipText("Espèces", 10),
+      paymentChipText("Carte bancaire", 20.98),
+      paymentChipText("Chèque", 5),
+      paymentChipText("Virement", 7.5),
+      paymentChipText("Avoir", 15),
     ]);
 
-    // Icon and colour come from PAYMENT_METHODS, in the order of the Payments.
+    // Icon and colour come from PAYMENT_METHODS, in the order of the Payments. The icons are
+    // decorative (aria-hidden, no accessible name), so only their test id can find them.
     const expected = [
       { icon: "PaymentsIcon", colorClass: "MuiChip-colorSuccess" },
       { icon: "CreditCardIcon", colorClass: "MuiChip-colorPrimary" },
@@ -51,8 +46,7 @@ export const OneChipPerPaymentMethod: Story = {
       { icon: "SwapHorizIcon", colorClass: "MuiChip-colorWarning" },
       { icon: "CardGiftcardIcon", colorClass: "MuiChip-colorSecondary" },
     ];
-    const items = within(list).getAllByRole("listitem");
-    for (const [index, item] of items.entries()) {
+    for (const [index, item] of chips.entries()) {
       const { icon, colorClass } = expected[index]!;
       await expect(within(item).getByTestId(icon)).toBeInTheDocument();
       await expect(item.firstElementChild).toHaveClass(colorClass);
@@ -65,9 +59,10 @@ export const PaymentWithoutMethodShowsNoChip: Story = {
     payments: [{ method: null, amount: 5 }, { method: "card", amount: 20.98 }],
   },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const list = canvas.getByRole("list", { name: "Paiements" });
-    await expect(chipTexts(list)).toEqual([chipText("Carte bancaire", 20.98)]);
+    const chips = getPaymentChips(within(canvasElement));
+    await expect(paymentChipTexts(chips)).toEqual([
+      paymentChipText("Carte bancaire", 20.98),
+    ]);
   },
 };
 
