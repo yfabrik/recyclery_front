@@ -1,12 +1,9 @@
-import { Close, Euro, Payment, QrCodeScanner } from "@mui/icons-material";
+import { Payment, QrCodeScanner } from "@mui/icons-material";
 import {
   Alert,
   Box,
   Button,
-  Chip,
   Grid,
-  IconButton,
-  MenuItem,
   Paper,
   Switch,
   TextField,
@@ -19,14 +16,14 @@ import type {
 } from "react-hook-form";
 import { useFormContext, useWatch } from "react-hook-form";
 import type { CartFormValues, CartFormOutput as CartSchema } from "../../services/schema/cart";
-import { FormInput, FormNumber, FormSelect } from "../forms/FormBase";
+import { FormInput, FormNumber } from "../forms/FormBase";
 import {
   formatCurrency,
   getCartTotalWithGlobalPromotion,
   getPaymentBalance,
   isPaymentInsufficient,
 } from "../../services/cartService";
-import { POS_PAYMENT_METHODS } from "../../constants/paymentMethods";
+import { PaymentRows } from "./PaymentRows";
 
 interface PaymentPanelProps {
   paymentFields: FieldArrayWithId<CartFormValues, "payment_splits", "id">[];
@@ -111,110 +108,12 @@ export const PaymentPanel = ({
           </Grid>
         )}
 
-        <Grid size={{ xs: 12 }}>
-          <Box
-            sx={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-            }}
-          >
-            <Typography variant="subtitle2">Paiements</Typography>
-          </Box>
-        </Grid>
-
-        {paymentFields.map((payment, index) => (
-          <Grid key={payment.id} size={{ xs: 12 }}>
-            {safePaymentSplits[index]?.method === "giftcard" && (
-              <Box sx={{ mb: 1 }}>
-                <Chip
-                  size="small"
-                  color="secondary"
-                  label={`Avoir: ${safePaymentSplits[index]?.gift_card_barcode ?? "N/A"} - ${formatCurrency(Number(safePaymentSplits[index]?.gift_card_current_value || 0))}`}
-                />
-              </Box>
-            )}
-            <Box
-              sx={{
-                display: "flex",
-                gap: 1,
-                alignItems: "flex-start",
-              }}
-            >
-              <Box sx={{ width: "42%" }}>
-                <FormSelect
-                  label={`Mode de paiement #${index + 1}`}
-                  control={control}
-                  name={`payment_splits.${index}.method`}
-                  extraSelect={{
-                    size: "small",
-                    disabled:
-                      readOnly || safePaymentSplits[index]?.method === "giftcard",
-                  }}
-                >
-                  {POS_PAYMENT_METHODS.map((method) => (
-                    <MenuItem
-                      key={method.value}
-                      value={method.value}
-                      disabled={method.value === "giftcard"}
-                    >
-                      {method.label}
-                    </MenuItem>
-                  ))}
-                </FormSelect>
-              </Box>
-              <Box sx={{ width: "42%" }}>
-                <FormNumber
-                  label="Montant (€)"
-                  control={control}
-                  name={`payment_splits.${index}.amount`}
-                  extra={{
-                    size: "small",
-                    disabled:
-                      readOnly || safePaymentSplits[index]?.method === "giftcard",
-                    slotProps: {
-                      input: {
-                        startAdornment: (
-                          <Euro sx={{ mr: 1, color: "text.secondary" }} />
-                        ),
-                      },
-                    },
-                  }}
-                />
-              </Box>
-              {!readOnly && (
-                <IconButton
-                  color="error"
-                  onClick={() => removePayment(index)}
-                  disabled={paymentFields.length <= 1}
-                  sx={{ mt: 0.5 }}
-                  size="small"
-                >
-                  <Close />
-                </IconButton>
-              )}
-            </Box>
-          </Grid>
-        ))}
-        {!readOnly && (
-          <Grid size={{ xs: 12 }}>
-            <Button
-              variant="outlined"
-              size="small"
-              type="button"
-              onClick={() =>
-                appendPayment({
-                  method: "cash",
-                  amount: 0,
-                  gift_card_barcode: undefined,
-                  gift_card_id: undefined,
-                })
-              }
-            >
-              + payment
-            </Button>
-          </Grid>
-        )}
+        <PaymentRows
+          paymentFields={paymentFields}
+          appendPayment={appendPayment}
+          removePayment={removePayment}
+          readOnly={readOnly}
+        />
         <Grid size={{ xs: 10 }}>
           <Typography variant="subtitle2" sx={{ mb: 1 }}>
             Promotion globale panier
