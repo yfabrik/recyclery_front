@@ -13,9 +13,12 @@ import { buildUpdateTransactionBody } from "../../services/mapper/cart";
 import axiosInstance from "../../services/api/axios";
 import type { CartFormOutput } from "../../services/schema/cart";
 import {
+  buildCartForm,
   fractionalGlobalPromo10Form,
+  fractionalGlobalPromoCart,
   globalPromo33Form,
   makeSellTransaction,
+  multiPayForm,
 } from "../../stories/fixtures/posCart";
 import {
   matchFormattedCurrency,
@@ -26,6 +29,8 @@ import { TransactionDetailsDialog } from "./TransactionDetailsDialog";
 type HarnessProps = {
   form: CartFormOutput;
   underpay?: boolean;
+  /** Defaults to true (the edit dialog); false shows the read-only details. */
+  editable?: boolean;
   onSubmit?: (data: CartFormOutput) => void;
 };
 
@@ -50,6 +55,7 @@ const dialogScreen = (canvasElement: HTMLElement) => {
 function DialogHarness({
   form,
   underpay = false,
+  editable = true,
   onSubmit,
 }: HarnessProps) {
   const transaction = useMemo(() => {
@@ -119,7 +125,7 @@ function DialogHarness({
         onClose={() => undefined}
         transaction={transaction}
         categories={mockCategories}
-        editable
+        editable={editable}
         onSubmit={onSubmit}
       />
     </QueryClientProvider>
@@ -291,5 +297,110 @@ export const FractionalGlobalPromoTotals: Story = {
       ).toBeInTheDocument(),
     );
     expectDueAmount(screen, due);
+  },
+};
+
+/** 20,98 € due: 15,00 € of Store credit, the rest by card. */
+const storeCreditPartPayForm = buildCartForm(fractionalGlobalPromoCart, {
+  global_promotion: { type: "percent", value: 10 },
+  payment_splits: [
+    { method: "giftcard", amount: 15 },
+    { method: "card", amount: 5.98 },
+  ],
+});
+
+const chipText = (label: string, amount: number) =>
+  normalizeMoneyText(`${label} · ${formatCurrency(amount)}`);
+
+/** The Payment chips of the dialog, in order, as normalized text. */
+const paymentChips = (screen: ReturnType<typeof within>) =>
+  within(screen.getByRole("list", { name: "Paiements" })).getAllByRole(
+    "listitem",
+  );
+
+const chipTexts = (chips: HTMLElement[]) =>
+  chips.map((chip) => normalizeMoneyText(chip.textContent ?? ""));
+
+export const ReadOnlyCashAndCardShowsChips: Story = {
+  render: () => <DialogHarness form={multiPayForm} editable={false} />,
+  play: async ({ canvasElement }) => {
+    const screen = await waitFor(() => dialogScreen(canvasElement));
+    await waitFor(() =>
+      expect(
+        screen.getByText(/Détails de la Transaction #/),
+      ).toBeInTheDocument(),
+    );
+
+    const chips = await waitFor(() => paymentChips(screen));
+    await expect(chipTexts(chips)).toEqual([
+      chipText("Espèces", 10),
+      chipText("Carte bancaire", 5),
+    ]);
+    await expect(
+      within(chips[0]!).getByTestId("PaymentsIcon"),
+    ).toBeInTheDocument();
+    await expect(
+      within(chips[1]!).getByTestId("CreditCardIcon"),
+    ).toBeInTheDocument();
+
+    // No form fields for the Payments.
+    await expect(
+      screen.queryByLabelText(/Mode de paiement/i),
+    ).not.toBeInTheDocument();
+    await expect(screen.queryByLabelText(/Montant/i)).not.toBeInTheDocument();
+
+    // The rest of the panel stays as today, disabled.
+    await expect(screen.getByLabelText(/^Valeur$/i)).toBeDisabled();
+    await expect(screen.getByLabelText(/Code Postal/i)).toBeDisabled();
+    await expect(screen.getByText(/Total payé/)).toBeInTheDocument();
+    await expect(
+      screen.queryByRole("button", { name: /Enregistrer/i }),
+    ).not.toBeInTheDocument();
+  },
+};
+
+export const ReadOnlyStoreCreditShowsAvoirChip: Story = {
+  render: () => (
+    <DialogHarness form={storeCreditPartPayForm} editable={false} />
+  ),
+  play: async ({ canvasElement }) => {
+    const screen = await waitFor(() => dialogScreen(canvasElement));
+    const chips = await waitFor(() => paymentChips(screen));
+    await expect(chipTexts(chips)).toEqual([
+      chipText("Avoir", 15),
+      chipText("Carte bancaire", 5.98),
+    ]);
+    await expect(
+      within(chips[0]!).getByTestId("CardGiftcardIcon"),
+    ).toBeInTheDocument();
+    await expect(chips[0]!.firstElementChild).toHaveClass(
+      "MuiChip-colorSecondary",
+    );
+    // The gift-card row's "Avoir: <code> - <balance>" chip is gone.
+    await expect(screen.queryByText(/Avoir:/)).not.toBeInTheDocument();
+  },
+};
+
+export const EditShowsEditablePaymentRows: Story = {
+  render: () => {
+    const onSubmit = fn((data: CartFormOutput) => data).mockName("onSubmit");
+    return <DialogHarness form={multiPayForm} onSubmit={onSubmit} />;
+  },
+  play: async ({ canvasElement }) => {
+    const screen = await waitFor(() => dialogScreen(canvasElement));
+    await waitFor(() =>
+      expect(screen.getByText(/Modifier la Transaction #/)).toBeInTheDocument(),
+    );
+    const amounts = await waitFor(() => {
+      const fields = screen.getAllByLabelText(/Montant/i);
+      expect(fields).toHaveLength(2);
+      return fields;
+    });
+    for (const amount of amounts) {
+      await expect(amount).toBeEnabled();
+    }
+    await expect(
+      screen.queryByRole("list", { name: "Paiements" }),
+    ).not.toBeInTheDocument();
   },
 };

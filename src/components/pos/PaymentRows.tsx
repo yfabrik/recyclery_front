@@ -18,6 +18,7 @@ import type { CartFormValues, CartFormOutput as CartSchema } from "../../service
 import { FormNumber, FormSelect } from "../forms/FormBase";
 import { formatCurrency } from "../../services/cartService";
 import { POS_PAYMENT_METHODS } from "../../constants/paymentMethods";
+import { PaymentChips } from "./PaymentChips";
 
 interface PaymentRowsProps {
   paymentFields: FieldArrayWithId<CartFormValues, "payment_splits", "id">[];
@@ -29,7 +30,7 @@ interface PaymentRowsProps {
 /**
  * The Payments of a Sale: the "Paiements" heading, one row per Payment
  * (Payment method, amount, remove button, Store credit chip on a gift-card row)
- * and the "+ payment" button.
+ * and the "+ payment" button. Read-only, one chip per Payment instead.
  *
  * Renders `Grid` items: place it directly inside a `Grid container`.
  */
@@ -48,6 +49,15 @@ export const PaymentRows = ({
   }) as CartSchema["payment_splits"] | undefined;
 
   const safePaymentSplits = paymentSplits ?? [];
+
+  // Read-only (transaction details): one chip per Payment instead of the rows.
+  if (readOnly) {
+    return (
+      <Grid size={{ xs: 12 }}>
+        <PaymentChips payments={safePaymentSplits} />
+      </Grid>
+    );
+  }
 
   return (
     <>
