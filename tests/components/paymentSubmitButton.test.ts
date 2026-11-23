@@ -1,0 +1,159 @@
+import { describe, expect, it } from "vitest";
+import { getPaymentSubmitButton } from "../../src/components/pos/paymentSubmitButton";
+import { normalizeMoneyText } from "../../src/stories/matchCurrency";
+
+const TOTAL = 20.98;
+
+const button = (
+  payments: Parameters<typeof getPaymentSubmitButton>[0]["payments"],
+  { hasItems = true, cartTotal = TOTAL } = {},
+) => {
+  const result = getPaymentSubmitButton({ hasItems, cartTotal, payments });
+  return { ...result, label: normalizeMoneyText(result.label) };
+};
+
+describe("getPaymentSubmitButton", () => {
+  it("empty cart: disabled, as today", () => {
+    expect(button([{ method: null, amount: "" }], { hasItems: false, cartTotal: 0 })).toEqual({
+      label: "Encaisser",
+      disabled: true,
+      color: "primary",
+    });
+  });
+
+  it("untouched till (no mode, no amount): disabled, asks for the Payment method", () => {
+    expect(button([{ method: null, amount: "" }])).toEqual({
+      label: "Choisir un mode de paiement",
+      disabled: true,
+      color: "primary",
+    });
+  });
+
+  it("an amount with no Payment method: disabled, even when the total is covered", () => {
+    expect(button([{ method: null, amount: TOTAL }])).toMatchObject({
+      label: "Choisir un mode de paiement",
+      disabled: true,
+    });
+    expect(
+      button([
+        { method: "card", amount: TOTAL },
+        { method: null, amount: 1 },
+      ]),
+    ).toMatchObject({ label: "Choisir un mode de paiement", disabled: true });
+  });
+
+  it("short of the total while a Payment still has no mode: asks for the mode", () => {
+    expect(
+      button([
+        { method: "cash", amount: 10 },
+        { method: null, amount: "" },
+      ]),
+    ).toMatchObject({ label: "Choisir un mode de paiement", disabled: true });
+  });
+
+  it("short of the total with every mode chosen: Montant insuffisant", () => {
+    expect(button([{ method: "card", amount: "" }])).toEqual({
+      label: "Montant insuffisant",
+      disabled: true,
+      color: "primary",
+    });
+    expect(button([{ method: "cash", amount: 20.97 }])).toMatchObject({
+      label: "Montant insuffisant",
+      disabled: true,
+    });
+  });
+
+  it("one Payment method: its label and its colour", () => {
+    expect(button([{ method: "card", amount: TOTAL }])).toEqual({
+      label: "Encaisser 20,98 € · Carte bancaire",
+      disabled: false,
+      color: "primary",
+    });
+    expect(button([{ method: "cash", amount: 50 }])).toEqual({
+      label: "Encaisser 20,98 € · Espèces",
+      disabled: false,
+      color: "success",
+    });
+    expect(button([{ method: "check", amount: TOTAL }]).color).toBe("info");
+    expect(button([{ method: "transfer", amount: TOTAL }]).color).toBe("warning");
+    expect(button([{ method: "giftcard", amount: TOTAL }])).toEqual({
+      label: "Encaisser 20,98 € · Avoir",
+      disabled: false,
+      color: "secondary",
+    });
+  });
+
+  it("the same mode twice counts once", () => {
+    expect(
+      button([
+        { method: "cash", amount: 10 },
+        { method: "cash", amount: 10.98 },
+      ]),
+    ).toEqual({
+      label: "Encaisser 20,98 € · Espèces",
+      disabled: false,
+      color: "success",
+    });
+  });
+
+  it("two Payment methods: both labels in order, primary colour", () => {
+    expect(
+      button([
+        { method: "cash", amount: 10 },
+        { method: "card", amount: 10.98 },
+      ]),
+    ).toEqual({
+      label: "Encaisser 20,98 € · Espèces + Carte bancaire",
+      disabled: false,
+      color: "primary",
+    });
+  });
+
+  it("Store credit counts as a Payment method", () => {
+    expect(
+      button([
+        { method: "giftcard", amount: 15 },
+        { method: "card", amount: 5.98 },
+      ]),
+    ).toMatchObject({
+      label: "Encaisser 20,98 € · Avoir + Carte bancaire",
+      disabled: false,
+      color: "primary",
+    });
+  });
+
+  it("three or more Payment methods: paiement mixte, primary colour", () => {
+    expect(
+      button([
+        { method: "cash", amount: 5 },
+        { method: "card", amount: 5 },
+        { method: "check", amount: 10.98 },
+      ]),
+    ).toEqual({
+      label: "Encaisser 20,98 € · paiement mixte",
+      disabled: false,
+      color: "primary",
+    });
+  });
+
+  it("Payments with no amount are ignored when naming the modes", () => {
+    expect(
+      button([
+        { method: "card", amount: TOTAL },
+        { method: "cash", amount: "" },
+        { method: "check", amount: 0 },
+        { method: null, amount: "" },
+      ]),
+    ).toEqual({
+      label: "Encaisser 20,98 € · Carte bancaire",
+      disabled: false,
+      color: "primary",
+    });
+  });
+
+  it("names the rounded Sale total, not what was handed over", () => {
+    expect(button([{ method: "cash", amount: 50 }], { cartTotal: 7.77 * 3 * 0.9 }).label).toBe(
+      "Encaisser 20,98 € · Espèces",
+    );
+  });
+});

@@ -21,8 +21,8 @@ import {
   formatCurrency,
   getCartTotalWithGlobalPromotion,
   getPaymentBalance,
-  isPaymentInsufficient,
 } from "../../services/cartService";
+import { getPaymentSubmitButton } from "./paymentSubmitButton";
 import { PaymentRows } from "./PaymentRows";
 
 interface PaymentPanelProps {
@@ -69,6 +69,12 @@ export const PaymentPanel = ({
     0,
   );
   const paymentBalance = getPaymentBalance(totalPaid, cartTotal);
+  // Reads back the Payment methods before the Sale is recorded.
+  const submitButton = getPaymentSubmitButton({
+    hasItems: safeCart.length > 0,
+    cartTotal,
+    payments: safePaymentSplits,
+  });
 
   return (
     <Paper sx={{ p: 2 }}>
@@ -202,14 +208,13 @@ export const PaymentPanel = ({
           fullWidth
           variant="contained"
           size="large"
+          color={submitButton.color}
           startIcon={<Payment />}
           type="submit"
-          disabled={
-            safeCart.length === 0 || isPaymentInsufficient(totalPaid, cartTotal)
-          }
+          disabled={submitButton.disabled}
           sx={{ mb: 2 }}
         >
-          Encaisser
+          {submitButton.label}
         </Button>
       )}
     </Paper>

@@ -132,6 +132,29 @@ const typeAmount = async (row: Canvas, amount: string) => {
 const submittedPayload = () =>
   getSubmitSpy()!.mock.calls[0]?.[0] as CartFormOutput;
 
+/** The till's submit button, whatever it reads. */
+const submitButton = (canvas: Canvas) =>
+  canvas.getByRole("button", {
+    name: /^(Encaisser|Choisir un mode de paiement|Montant insuffisant)/,
+  });
+
+/** Waits until the submit button reads `label` (money spaces normalised) and is enabled or disabled. */
+const expectSubmitButton = (
+  canvas: Canvas,
+  label: string,
+  state: "enabled" | "disabled",
+) =>
+  waitFor(() => {
+    const submit = submitButton(canvas);
+    expect(normalizeMoneyText(submit.textContent ?? "")).toBe(
+      normalizeMoneyText(label),
+    );
+    if (state === "enabled") expect(submit).toBeEnabled();
+    else expect(submit).toBeDisabled();
+    return submit;
+  });
+
+/** 1 € cash on 4,02 € (6 € with 33 % off): the button stays disabled until the Payments cover the total. */
 export const UnderpayDisabled: Story = {
   render: () => (
     <PaymentPanelHarness
@@ -143,19 +166,30 @@ export const UnderpayDisabled: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const submit = canvas.getByRole("button", { name: /Encaisser/i });
-    await expect(submit).toBeDisabled();
+    const row = paymentRow(canvas, 1);
+    await expectSubmitButton(canvas, "Montant insuffisant", "disabled");
+
+    await typeAmount(row, "4.01");
+    await expectSubmitButton(canvas, "Montant insuffisant", "disabled");
+
+    await typeAmount(row, "4.02");
+    await expectSubmitButton(canvas, "Encaisser 4,02 € · Espèces", "enabled");
   },
 };
 
+/** Cash only: the button names Espèces and takes its green. */
 export const ExactPayFloatEnabled: Story = {
   render: () => (
     <PaymentPanelHarness defaults={buildCartForm(floatThreeLinesCart)} />
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const submit = canvas.getByRole("button", { name: /Encaisser/i });
-    await expect(submit).toBeEnabled();
+    const submit = await expectSubmitButton(
+      canvas,
+      "Encaisser 0,90 € · Espèces",
+      "enabled",
+    );
+    await expect(submit).toHaveClass("MuiButton-colorSuccess");
   },
 };
 
@@ -192,9 +226,12 @@ export const MultiPaymentMethodsEnabled: Story = {
   render: () => <PaymentPanelHarness defaults={multiPayForm} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(
-      canvas.getByRole("button", { name: /Encaisser/i }),
-    ).toBeEnabled();
+    const submit = await expectSubmitButton(
+      canvas,
+      "Encaisser 15,00 € · Espèces + Carte bancaire",
+      "enabled",
+    );
+    await expect(submit).toHaveClass("MuiButton-colorPrimary");
     await expect(pressedTiles(paymentRow(canvas, 1))).toEqual(["Espèces"]);
     await expect(pressedTiles(paymentRow(canvas, 2))).toEqual([
       "Carte bancaire",
@@ -216,7 +253,6 @@ export const CardCustomerPicksCarteBancaire: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const row = paymentRow(canvas, 1);
-    const submit = canvas.getByRole("button", { name: /Encaisser/i });
 
     // Untouched: four tiles, none chosen, no amount: the Sale cannot be recorded.
     await expect(
@@ -226,13 +262,20 @@ export const CardCustomerPicksCarteBancaire: Story = {
     ).toEqual(TILE_LABELS);
     await expect(pressedTiles(row)).toEqual([]);
     await expect(row.getByLabelText(/Montant/i)).toHaveValue(null);
-    await expect(submit).toBeDisabled();
+    await expectSubmitButton(canvas, "Choisir un mode de paiement", "disabled");
 
     await userEvent.click(row.getByRole("button", { name: "Carte bancaire" }));
+    await expectSubmitButton(canvas, "Montant insuffisant", "disabled");
     await typeAmount(row, "20.98");
     await expect(pressedTiles(row)).toEqual(["Carte bancaire"]);
     await expect(canvas.getByText("Paiements")).toBeInTheDocument();
-    await expect(submit).toBeEnabled();
+    // The button reads back what will be recorded.
+    const submit = await expectSubmitButton(
+      canvas,
+      "Encaisser 20,98 € · Carte bancaire",
+      "enabled",
+    );
+    await expect(submit).toHaveClass("MuiButton-colorPrimary");
 
     await userEvent.click(submit);
     await waitFor(() => expect(getSubmitSpy()).toHaveBeenCalledTimes(1));
@@ -246,7 +289,11 @@ export const CardCustomerPicksCarteBancaire: Story = {
   },
 };
 
-/** The cashier types the amount but forgets the Payment method. */
+/**
+ * The cashier types the amount but forgets the Payment method: the button asks for it and stays
+ * disabled, so the Sale cannot be recorded. (The schema's per-Payment refusal shows in the edit
+ * dialog, whose save button is always enabled: see `EditAddedPaymentNeedsMode`.)
+ */
 export const AmountWithoutModeIsRefused: Story = {
   render: () => (
     <PaymentPanelHarness
@@ -265,21 +312,23 @@ export const AmountWithoutModeIsRefused: Story = {
     await expect(
       canvas.getByText("Choisissez le mode de paiement du client"),
     ).toBeInTheDocument();
+    await expectSubmitButton(canvas, "Choisir un mode de paiement", "disabled");
 
-    await userEvent.click(canvas.getByRole("button", { name: /Encaisser/i }));
-    await waitFor(() =>
-      expect(row.getByText("Choisissez le mode de paiement")).toBeInTheDocument(),
-    );
-    expect(getSubmitSpy()).not.toHaveBeenCalled();
-
-    // Picking the mode clears the refusal.
+    // Picking the mode names it on the button, in its colour.
     await userEvent.click(row.getByRole("button", { name: "Espèces" }));
-    await waitFor(() =>
-      expect(
-        row.queryByText("Choisissez le mode de paiement"),
-      ).not.toBeInTheDocument(),
-    );
     await expect(canvas.getByText("Paiements")).toBeInTheDocument();
+    const submit = await expectSubmitButton(
+      canvas,
+      "Encaisser 20,98 € · Espèces",
+      "enabled",
+    );
+    await expect(submit).toHaveClass("MuiButton-colorSuccess");
+
+    await userEvent.click(submit);
+    await waitFor(() => expect(getSubmitSpy()).toHaveBeenCalledTimes(1));
+    expect(submittedPayload().payment_splits).toEqual([
+      { method: "cash", amount: DUE_20_98 },
+    ]);
   },
 };
 
@@ -298,19 +347,32 @@ export const CashAndCardPickedByTile: Story = {
     const first = paymentRow(canvas, 1);
     await userEvent.click(first.getByRole("button", { name: "Espèces" }));
     await typeAmount(first, "10");
+    await expectSubmitButton(canvas, "Montant insuffisant", "disabled");
 
     await userEvent.click(addPayment);
     const second = paymentRow(canvas, 2);
     // A Payment added with "+ paiement" starts with no mode and no amount.
     await expect(pressedTiles(second)).toEqual([]);
     await expect(second.getByLabelText(/Montant/i)).toHaveValue(null);
+    await expectSubmitButton(canvas, "Choisir un mode de paiement", "disabled");
     await userEvent.click(second.getByRole("button", { name: "Carte bancaire" }));
     await typeAmount(second, "5");
+    await expectSubmitButton(
+      canvas,
+      "Encaisser 15,00 € · Espèces + Carte bancaire",
+      "enabled",
+    );
 
+    // The empty third Payment is not named.
     await userEvent.click(addPayment);
     await expect(pressedTiles(paymentRow(canvas, 3))).toEqual([]);
+    const submit = await expectSubmitButton(
+      canvas,
+      "Encaisser 15,00 € · Espèces + Carte bancaire",
+      "enabled",
+    );
 
-    await userEvent.click(canvas.getByRole("button", { name: /Encaisser/i }));
+    await userEvent.click(submit);
     await waitFor(() => expect(getSubmitSpy()).toHaveBeenCalledTimes(1));
     const payload = submittedPayload();
     expect(payload.payment_splits).toEqual([
@@ -321,6 +383,46 @@ export const CashAndCardPickedByTile: Story = {
     expect(buildTransactionBody(payload, 101).payments).toEqual([
       { method: "cash", amount: 10, gift_card_code: undefined },
       { method: "card", amount: 5, gift_card_code: undefined },
+    ]);
+  },
+};
+
+/** 5 € cash + 5 € card + 5 € cheque: three Payment methods read "paiement mixte". */
+export const ThreeModesReadPaiementMixte: Story = {
+  render: () => (
+    <PaymentPanelHarness
+      defaults={{
+        ...multiPayForm,
+        payment_splits: [
+          { method: "cash", amount: 5 },
+          { method: "card", amount: 5 },
+        ],
+      }}
+      onSubmit={createSubmitSpy()}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expectSubmitButton(canvas, "Montant insuffisant", "disabled");
+
+    await userEvent.click(canvas.getByRole("button", { name: "+ paiement" }));
+    const third = paymentRow(canvas, 3);
+    await userEvent.click(third.getByRole("button", { name: "Chèque" }));
+    await typeAmount(third, "5");
+
+    const submit = await expectSubmitButton(
+      canvas,
+      "Encaisser 15,00 € · paiement mixte",
+      "enabled",
+    );
+    await expect(submit).toHaveClass("MuiButton-colorPrimary");
+
+    await userEvent.click(submit);
+    await waitFor(() => expect(getSubmitSpy()).toHaveBeenCalledTimes(1));
+    expect(submittedPayload().payment_splits).toEqual([
+      { method: "cash", amount: 5 },
+      { method: "card", amount: 5 },
+      { method: "check", amount: 5 },
     ]);
   },
 };
@@ -368,8 +470,14 @@ export const GiftCardRowShowsChip: Story = {
     // The other Payment keeps its tiles.
     await expect(pressedTiles(paymentRow(canvas, 1))).toEqual([]);
 
-    // The empty Payment needs no mode: the gift card alone records the Sale.
-    await userEvent.click(canvas.getByRole("button", { name: /Encaisser/i }));
+    // The empty Payment needs no mode: the gift card alone records the Sale, named as Store credit.
+    const submit = await expectSubmitButton(
+      canvas,
+      "Encaisser 20,98 € · Avoir",
+      "enabled",
+    );
+    await expect(submit).toHaveClass("MuiButton-colorSecondary");
+    await userEvent.click(submit);
     await waitFor(() => expect(getSubmitSpy()).toHaveBeenCalledTimes(1));
     expect(buildTransactionBody(submittedPayload(), 101).payments).toEqual([
       { method: "giftcard", amount: DUE_20_98, gift_card_code: "GC-0042" },
@@ -476,7 +584,13 @@ export const TillBackToEmptyPaymentAfterSale: Story = {
     await userEvent.click(second.getByRole("button", { name: "Carte bancaire" }));
     await typeAmount(second, String(roundCurrency(due - 20)));
 
-    await userEvent.click(canvas.getByRole("button", { name: /Encaisser/i }));
+    await userEvent.click(
+      await expectSubmitButton(
+        canvas,
+        `Encaisser ${formatCurrency(due)} · Espèces + Carte bancaire`,
+        "enabled",
+      ),
+    );
     const onSell = getSubmitSpy()!;
     await waitFor(() => expect(onSell).toHaveBeenCalledTimes(1));
     expect(
@@ -494,5 +608,7 @@ export const TillBackToEmptyPaymentAfterSale: Story = {
     await expect(pressedTiles(next)).toEqual([]);
     await expect(next.getByLabelText(/Montant/i)).toHaveValue(null);
     await expect(canvas.getByText("Paiements")).toBeInTheDocument();
+    // The cart was the till's last one: empty, so the button is back to a disabled "Encaisser".
+    await expectSubmitButton(canvas, "Encaisser", "disabled");
   },
 };
