@@ -351,10 +351,11 @@ export const CashAndCardPickedByTile: Story = {
 
     await userEvent.click(addPayment);
     const second = paymentRow(canvas, 2);
-    // A Payment added with "+ paiement" starts with no mode and no amount.
+    // A Payment added with "+ paiement" starts with no mode and no amount. With no amount it
+    // needs no mode: the button still reads the shortfall, not "Choisir un mode de paiement".
     await expect(pressedTiles(second)).toEqual([]);
     await expect(second.getByLabelText(/Montant/i)).toHaveValue(null);
-    await expectSubmitButton(canvas, "Choisir un mode de paiement", "disabled");
+    await expectSubmitButton(canvas, "Montant insuffisant", "disabled");
     await userEvent.click(second.getByRole("button", { name: "Carte bancaire" }));
     await typeAmount(second, "5");
     await expectSubmitButton(

@@ -56,9 +56,10 @@ const nameModes = (modes: readonly PaymentMethodValue[]) =>
  * What the till's submit button says before the cashier records the Sale, so a wrong
  * Payment method is visible at the last moment:
  * - empty cart: disabled "Encaisser";
- * - a Payment with an amount and no Payment method, or Payments short of the total while a
- *   Payment still has no mode (the untouched till): disabled "Choisir un mode de paiement";
- * - otherwise short of the total: disabled "Montant insuffisant";
+ * - a Payment with an amount and no Payment method, or Payments short of the total while no
+ *   Payment has a mode yet (the untouched till): disabled "Choisir un mode de paiement";
+ * - otherwise short of the total: disabled "Montant insuffisant" (a Payment with no amount
+ *   needs no mode, so a stray empty "+ paiement" does not ask for one);
  * - otherwise enabled "Encaisser <total> · <modes>" ("Encaisser 20,98 € · Carte bancaire"), in
  *   the mode's colour when there is a single one, primary otherwise. Store credit counts as a
  *   mode; Payments with no amount are ignored.
@@ -81,7 +82,7 @@ export const getPaymentSubmitButton = ({
   );
   if (isPaymentInsufficient(totalPaid, cartTotal)) {
     return blocked(
-      payments.some((payment) => payment.method == null)
+      payments.every((payment) => payment.method == null)
         ? CHOOSE_PAYMENT_METHOD
         : "Montant insuffisant",
     );

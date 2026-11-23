@@ -27,6 +27,12 @@ describe("getPaymentSubmitButton", () => {
       disabled: true,
       color: "primary",
     });
+    expect(
+      button([
+        { method: null, amount: "" },
+        { method: null, amount: "" },
+      ]),
+    ).toMatchObject({ label: "Choisir un mode de paiement", disabled: true });
   });
 
   it("an amount with no Payment method: disabled, even when the total is covered", () => {
@@ -42,13 +48,14 @@ describe("getPaymentSubmitButton", () => {
     ).toMatchObject({ label: "Choisir un mode de paiement", disabled: true });
   });
 
-  it("short of the total while a Payment still has no mode: asks for the mode", () => {
+  it("cash 10 + a stray empty Payment, short of the total: Montant insuffisant", () => {
+    // A Payment with no amount needs no mode: it does not ask for one.
     expect(
       button([
         { method: "cash", amount: 10 },
         { method: null, amount: "" },
       ]),
-    ).toMatchObject({ label: "Choisir un mode de paiement", disabled: true });
+    ).toEqual({ label: "Montant insuffisant", disabled: true, color: "primary" });
   });
 
   it("short of the total with every mode chosen: Montant insuffisant", () => {
