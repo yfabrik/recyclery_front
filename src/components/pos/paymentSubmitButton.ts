@@ -6,11 +6,13 @@ import {
 } from "../../constants/paymentMethods";
 import {
   formatCurrency,
+  getTotalPaid,
   hasPaymentMissingMethod,
   isPaymentInsufficient,
   isRecordedPayment,
   roundCurrency,
 } from "../../services/cartService";
+import type { PaymentSplitValues } from "../../services/schema/cart";
 
 type PaymentMethodColor = NonNullable<ChipProps["color"]>;
 type SubmitButtonColor = NonNullable<ButtonProps["color"]>;
@@ -26,13 +28,8 @@ const BUTTON_COLOR_BY_METHOD_COLOR = {
   warning: "warning",
 } as const satisfies Record<PaymentMethodColor, SubmitButtonColor>;
 
-/** A Payment as the till's form holds it: no Payment method until chosen, "" while the amount is empty. */
-type SubmitPayment = {
-  method?: PaymentMethodValue | null;
-  amount?: number | "" | null;
-};
-
-export type PaymentSubmitButton = {
+/** What the till's submit button shows: its label, whether it is disabled, and its colour. */
+export type SubmitButtonState = {
   label: string;
   disabled: boolean;
   color: SubmitButtonColor;
@@ -40,7 +37,7 @@ export type PaymentSubmitButton = {
 
 const CHOOSE_PAYMENT_METHOD = "Choisir un mode de paiement";
 
-const blocked = (label: string): PaymentSubmitButton => ({
+const blocked = (label: string): SubmitButtonState => ({
   label,
   disabled: true,
   color: "primary",
@@ -64,23 +61,19 @@ const nameModes = (modes: readonly PaymentMethodValue[]) =>
  *   the mode's colour when there is a single one, primary otherwise. Store credit counts as a
  *   mode; Payments with no amount are ignored.
  */
-export const getPaymentSubmitButton = ({
+export const getSubmitButtonState = ({
   hasItems,
   cartTotal,
   payments,
 }: {
   hasItems: boolean;
   cartTotal: number;
-  payments: readonly SubmitPayment[];
-}): PaymentSubmitButton => {
+  payments: readonly PaymentSplitValues[];
+}): SubmitButtonState => {
   if (!hasItems) return blocked("Encaisser");
   if (hasPaymentMissingMethod(payments)) return blocked(CHOOSE_PAYMENT_METHOD);
 
-  const totalPaid = payments.reduce(
-    (sum, payment) => sum + (Number(payment.amount) || 0),
-    0,
-  );
-  if (isPaymentInsufficient(totalPaid, cartTotal)) {
+  if (isPaymentInsufficient(getTotalPaid(payments), cartTotal)) {
     return blocked(
       payments.every((payment) => payment.method == null)
         ? CHOOSE_PAYMENT_METHOD

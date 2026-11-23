@@ -104,8 +104,14 @@ export type CartFormValues = z.input<typeof cartFormSchema>;
 export type CartItemInput = z.input<typeof itemSchema>;
 export type CartItem = z.infer<typeof itemSchema>;
 
+/**
+ * A Payment as the form holds it: `method` null until chosen, `amount` "" while empty. The
+ * parsed Payment (`CartFormOutput`) fits it too.
+ */
+export type PaymentSplitValues = CartFormValues["payment_splits"][number];
+
 /** A new Payment (fresh till, after a Sale, "+ paiement"): no Payment method and an empty amount. */
-export const emptyPaymentSplit = (): CartFormValues["payment_splits"][number] => ({
+export const emptyPaymentSplit = (): PaymentSplitValues => ({
   method: null,
   amount: "",
 });

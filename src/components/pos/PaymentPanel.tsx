@@ -21,8 +21,9 @@ import {
   formatCurrency,
   getCartTotalWithGlobalPromotion,
   getPaymentBalance,
+  getTotalPaid,
 } from "../../services/cartService";
-import { getPaymentSubmitButton } from "./paymentSubmitButton";
+import { getSubmitButtonState } from "./paymentSubmitButton";
 import { PaymentRows } from "./PaymentRows";
 
 interface PaymentPanelProps {
@@ -49,28 +50,25 @@ export const PaymentPanel = ({
   const { control, setValue } = useFormContext<CartFormValues, unknown, CartSchema>();
 
   // Omit useWatch defaultValue: before mount RHF prefers it over form defaultValues.
-  const cart = useWatch({ control, name: "cart" }) as CartSchema["cart"] | undefined;
-  const paymentSplits = useWatch({
+  // The form's own (input) values: a Payment's amount is "" while its field is empty.
+  const cart: CartFormValues["cart"] | undefined = useWatch({ control, name: "cart" });
+  const paymentSplits: CartFormValues["payment_splits"] | undefined = useWatch({
     control,
     name: "payment_splits",
-  }) as CartSchema["payment_splits"] | undefined;
-  const globalPromotion = useWatch({
+  });
+  const globalPromotion: CartFormValues["global_promotion"] | undefined = useWatch({
     control,
     name: "global_promotion",
-  }) as CartSchema["global_promotion"] | undefined;
+  });
 
   const safeCart = cart ?? [];
   const safePaymentSplits = paymentSplits ?? [];
   const safeGlobalPromotion = globalPromotion ?? { type: "percent" as const, value: 0 };
 
   const cartTotal = getCartTotalWithGlobalPromotion(safeCart, safeGlobalPromotion);
-  const totalPaid = safePaymentSplits.reduce(
-    (sum, split) => sum + (Number(split.amount) || 0),
-    0,
-  );
-  const paymentBalance = getPaymentBalance(totalPaid, cartTotal);
+  const paymentBalance = getPaymentBalance(getTotalPaid(safePaymentSplits), cartTotal);
   // Reads back the Payment methods before the Sale is recorded.
-  const submitButton = getPaymentSubmitButton({
+  const submitButton = getSubmitButtonState({
     hasItems: safeCart.length > 0,
     cartTotal,
     payments: safePaymentSplits,

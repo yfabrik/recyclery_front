@@ -5,6 +5,7 @@ import type {
 import {
   getCartTotal,
   getCartTotalWithGlobalPromotion,
+  getTotalPaid,
   isRecordedPayment,
   roundCurrency,
 } from "../cartService";
@@ -29,10 +30,7 @@ export const buildTransactionBody = (
     data.cart,
     data.global_promotion,
   );
-  const paymentAmount = data.payment_splits.reduce(
-    (sum, split) => sum + (Number(split.amount) || 0),
-    0,
-  );
+  const paymentAmount = getTotalPaid(data.payment_splits);
   const recordedPayments = data.payment_splits.filter(isRecordedPayment);
 
   return {

@@ -53,10 +53,11 @@ export const PaymentRows = ({
   const { control } = useFormContext<CartFormValues, unknown, CartSchema>();
 
   // Omit useWatch defaultValue: before mount RHF prefers it over form defaultValues.
-  const paymentSplits = useWatch({
+  // The form's own (input) values: a Payment's amount is "" while its field is empty.
+  const paymentSplits: CartFormValues["payment_splits"] | undefined = useWatch({
     control,
     name: "payment_splits",
-  }) as CartSchema["payment_splits"] | undefined;
+  });
 
   const safePaymentSplits = paymentSplits ?? [];
 

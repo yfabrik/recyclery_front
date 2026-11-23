@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { getPaymentSubmitButton } from "../../src/components/pos/paymentSubmitButton";
+import { getSubmitButtonState } from "../../src/components/pos/paymentSubmitButton";
 import { normalizeMoneyText } from "../../src/stories/matchCurrency";
 
 const TOTAL = 20.98;
 
 const button = (
-  payments: Parameters<typeof getPaymentSubmitButton>[0]["payments"],
+  payments: Parameters<typeof getSubmitButtonState>[0]["payments"],
   { hasItems = true, cartTotal = TOTAL } = {},
 ) => {
-  const result = getPaymentSubmitButton({ hasItems, cartTotal, payments });
+  const result = getSubmitButtonState({ hasItems, cartTotal, payments });
   return { ...result, label: normalizeMoneyText(result.label) };
 };
 
-describe("getPaymentSubmitButton", () => {
+describe("getSubmitButtonState", () => {
   it("empty cart: disabled, as today", () => {
     expect(button([{ method: null, amount: "" }], { hasItems: false, cartTotal: 0 })).toEqual({
       label: "Encaisser",

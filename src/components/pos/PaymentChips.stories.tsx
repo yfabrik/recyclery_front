@@ -62,7 +62,7 @@ export const OneChipPerPaymentMethod: Story = {
 
 export const PaymentWithoutMethodShowsNoChip: Story = {
   args: {
-    payments: [{ amount: 5 }, { method: "card", amount: 20.98 }],
+    payments: [{ method: null, amount: 5 }, { method: "card", amount: 20.98 }],
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

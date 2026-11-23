@@ -1,22 +1,44 @@
 import { Box, Button, FormHelperText, Typography } from "@mui/material";
 import { useId } from "react";
 import { useController, useFormContext } from "react-hook-form";
-import { PAYMENT_METHODS } from "../../constants/paymentMethods";
+import {
+  PAYMENT_METHODS,
+  type PaymentMethodValue,
+} from "../../constants/paymentMethods";
 import type {
   CartFormValues,
   CartFormOutput as CartSchema,
 } from "../../services/schema/cart";
 
+/**
+ * Which Payment methods get a tile. Store credit (Avoir) does not: it only comes in through the
+ * gift-card scan field. Mixte names a Sale paid several ways, never one Payment's mode.
+ * Exhaustive, so a new Payment method must be placed here before it can show (or not) as a tile.
+ */
+const IS_TILE = {
+  cash: true,
+  card: true,
+  check: true,
+  giftcard: false,
+  mixed: false,
+  transfer: true,
+} as const satisfies Record<PaymentMethodValue, boolean>;
+
+type TileMethodValue = {
+  [K in PaymentMethodValue]: (typeof IS_TILE)[K] extends true ? K : never;
+}[PaymentMethodValue];
+
 type TileMethod = Extract<
   (typeof PAYMENT_METHODS)[number],
-  { value: "cash" | "card" | "check" | "transfer" }
+  { value: TileMethodValue }
 >;
 
-/** Store credit (Avoir) is not a tile: it only comes in through the gift-card scan field. */
-const TILE_METHODS = PAYMENT_METHODS.filter(
-  (method): method is TileMethod =>
-    method.value !== "giftcard" && method.value !== "mixed",
-);
+const isTileMethod = (
+  method: (typeof PAYMENT_METHODS)[number],
+): method is TileMethod => IS_TILE[method.value];
+
+/** The tiles, in `PAYMENT_METHODS` order: Espèces, Carte bancaire, Chèque, Virement. */
+const TILE_METHODS = PAYMENT_METHODS.filter(isTileMethod);
 
 interface PaymentMethodTilesProps {
   /** Index of the Payment in `payment_splits`. */

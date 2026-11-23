@@ -1,18 +1,12 @@
 import { Box, Chip, Typography } from "@mui/material";
 import { useId } from "react";
-import {
-  getPaymentMethod,
-  type PaymentMethodValue,
-} from "../../constants/paymentMethods";
-import { formatCurrency } from "../../services/cartService";
+import { getPaymentMethod } from "../../constants/paymentMethods";
+import { formatCurrency, getEnteredAmount } from "../../services/cartService";
+import type { PaymentSplitValues } from "../../services/schema/cart";
 
 interface PaymentChipsProps {
-  /** The Payments of the Sale, in order: form splits and saved Payments both fit. */
-  payments: readonly {
-    /** Unset while no Payment method has been chosen: such a Payment gets no chip. */
-    method?: PaymentMethodValue | null;
-    amount: number | "";
-  }[];
+  /** The Payments of the Sale, in order. A Payment with no Payment method gets no chip. */
+  payments: readonly PaymentSplitValues[];
 }
 
 /**
@@ -26,7 +20,7 @@ export const PaymentChips = ({ payments }: PaymentChipsProps) => {
   const chips = payments.flatMap((payment, index) => {
     const method = payment.method && getPaymentMethod(payment.method);
     if (!method) return [];
-    return [{ key: index, method, amount: Number(payment.amount) || 0 }];
+    return [{ key: index, method, amount: getEnteredAmount(payment) }];
   });
 
   return (
