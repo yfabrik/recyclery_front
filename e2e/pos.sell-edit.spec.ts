@@ -95,7 +95,11 @@ test.describe('POS sell & edit', () => {
     // due = round(7.77 * 3 * 0.9) = 20.98
     await expect(page.getByText(/20[,.]98/)).toBeVisible({ timeout: 10_000 });
 
-    const amountInput = page.getByLabel(/Montant/i).first();
+    // No Payment method is pre-selected: pick it on the Payment's tiles.
+    const payment = page.getByRole('group', { name: 'Paiement 1' });
+    await payment.getByRole('button', { name: 'Espèces' }).click();
+
+    const amountInput = payment.getByLabel(/Montant/i);
     await amountInput.fill('20.98');
 
     const encaisser = page.getByRole('button', { name: /Encaisser/i });

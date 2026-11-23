@@ -3,6 +3,7 @@ import type { CartFormOutput, CartItem } from "../../services/schema/cart";
 import {
   getCartTotal,
   getCartTotalWithGlobalPromotion,
+  isRecordedPayment,
   roundCurrency,
 } from "../../services/cartService";
 
@@ -103,7 +104,7 @@ export const makeSellTransaction = (
   );
   const due = roundCurrency(total);
   const payments = form.payment_splits
-    .filter((s) => s.amount > 0)
+    .filter(isRecordedPayment)
     .map((split, index) => ({
       id: index + 1,
       method: split.method,

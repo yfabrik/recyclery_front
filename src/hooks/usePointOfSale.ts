@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import {
+  emptyPaymentSplit,
   type CartFormValues,
   type CartItem,
   type CartFormOutput as CartSchema,
@@ -38,10 +39,11 @@ import {
   writePosCartDraft,
 } from "../utils/posCartStorage";
 
+// Also what the till goes back to after a Sale: one new Payment, with no Payment method pre-selected.
 const defaultFormValues: CartFormValues = {
   cart: [],
   global_promotion: { type: "percent", value: 0 },
-  payment_splits: [{ method: "cash", amount: 0 }],
+  payment_splits: [emptyPaymentSplit()],
   customer_postal_code: "",
 };
 

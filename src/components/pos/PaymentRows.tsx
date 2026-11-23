@@ -5,7 +5,6 @@ import {
   Chip,
   Grid,
   IconButton,
-  MenuItem,
   Typography,
 } from "@mui/material";
 import type {
@@ -14,11 +13,18 @@ import type {
   UseFieldArrayRemove,
 } from "react-hook-form";
 import { useFormContext, useWatch } from "react-hook-form";
-import type { CartFormValues, CartFormOutput as CartSchema } from "../../services/schema/cart";
-import { FormNumber, FormSelect } from "../forms/FormBase";
-import { formatCurrency } from "../../services/cartService";
-import { POS_PAYMENT_METHODS } from "../../constants/paymentMethods";
+import {
+  emptyPaymentSplit,
+  type CartFormValues,
+  type CartFormOutput as CartSchema,
+} from "../../services/schema/cart";
+import { FormNumber } from "../forms/FormBase";
+import {
+  formatCurrency,
+  hasPaymentMissingMethod,
+} from "../../services/cartService";
 import { PaymentChips } from "./PaymentChips";
+import { PaymentMethodTiles } from "./PaymentMethodTiles";
 
 interface PaymentRowsProps {
   paymentFields: FieldArrayWithId<CartFormValues, "payment_splits", "id">[];
@@ -29,8 +35,12 @@ interface PaymentRowsProps {
 
 /**
  * The Payments of a Sale: the "Paiements" heading, one row per Payment
- * (Payment method, amount, remove button, Store credit chip on a gift-card row)
- * and the "+ payment" button. Read-only, one chip per Payment instead.
+ * (Payment method tiles, or the Store credit chip on a gift-card row, then the
+ * amount and the remove button) and the "+ paiement" button. Read-only, one chip
+ * per Payment instead.
+ *
+ * No Payment method is pre-selected: while a Payment with an amount has none, the
+ * heading asks the cashier to choose it.
  *
  * Renders `Grid` items: place it directly inside a `Grid container`.
  */
@@ -59,6 +69,8 @@ export const PaymentRows = ({
     );
   }
 
+  const isMissingMethod = hasPaymentMissingMethod(safePaymentSplits);
+
   return (
     <>
       <Grid size={{ xs: 12 }}>
@@ -69,72 +81,62 @@ export const PaymentRows = ({
             alignItems: "center",
           }}
         >
-          <Typography variant="subtitle2">Paiements</Typography>
+          <Typography variant="subtitle2">
+            {isMissingMethod
+              ? "Choisissez le mode de paiement du client"
+              : "Paiements"}
+          </Typography>
         </Box>
       </Grid>
 
-      {paymentFields.map((payment, index) => (
-        <Grid key={payment.id} size={{ xs: 12 }}>
-          {safePaymentSplits[index]?.method === "giftcard" && (
-            <Box sx={{ mb: 1 }}>
+      {paymentFields.map((payment, index) => {
+        const isGiftCard = safePaymentSplits[index]?.method === "giftcard";
+        return (
+          <Grid
+            key={payment.id}
+            size={{ xs: 12 }}
+            role="group"
+            aria-label={`Paiement ${index + 1}`}
+          >
+            {/* A gift-card row comes from the scan field: its Store credit chip replaces the tiles. */}
+            {isGiftCard ? (
               <Chip
                 size="small"
                 color="secondary"
                 label={`Avoir: ${safePaymentSplits[index]?.gift_card_barcode ?? "N/A"} - ${formatCurrency(Number(safePaymentSplits[index]?.gift_card_current_value || 0))}`}
               />
-            </Box>
-          )}
-          <Box
-            sx={{
-              display: "flex",
-              gap: 1,
-              alignItems: "flex-start",
-            }}
-          >
-            <Box sx={{ width: "42%" }}>
-              <FormSelect
-                label={`Mode de paiement #${index + 1}`}
-                control={control}
-                name={`payment_splits.${index}.method`}
-                extraSelect={{
-                  size: "small",
-                  disabled:
-                    readOnly || safePaymentSplits[index]?.method === "giftcard",
-                }}
-              >
-                {POS_PAYMENT_METHODS.map((method) => (
-                  <MenuItem
-                    key={method.value}
-                    value={method.value}
-                    disabled={method.value === "giftcard"}
-                  >
-                    {method.label}
-                  </MenuItem>
-                ))}
-              </FormSelect>
-            </Box>
-            <Box sx={{ width: "42%" }}>
-              <FormNumber
-                label="Montant (€)"
-                control={control}
-                name={`payment_splits.${index}.amount`}
-                extra={{
-                  size: "small",
-                  disabled:
-                    readOnly || safePaymentSplits[index]?.method === "giftcard",
-                  slotProps: {
-                    input: {
-                      startAdornment: (
-                        <Euro sx={{ mr: 1, color: "text.secondary" }} />
-                      ),
+            ) : (
+              <PaymentMethodTiles index={index} />
+            )}
+            <Box
+              sx={{
+                display: "flex",
+                gap: 1,
+                alignItems: "flex-start",
+                mt: 1,
+              }}
+            >
+              <Box sx={{ flex: 1 }}>
+                <FormNumber
+                  label="Montant (€)"
+                  control={control}
+                  name={`payment_splits.${index}.amount`}
+                  extra={{
+                    size: "small",
+                    disabled: isGiftCard,
+                    slotProps: {
+                      input: {
+                        startAdornment: (
+                          <Euro sx={{ mr: 1, color: "text.secondary" }} />
+                        ),
+                      },
                     },
-                  },
-                }}
-              />
-            </Box>
-            {!readOnly && (
+                  }}
+                />
+              </Box>
               <IconButton
                 color="error"
+                aria-label={`Retirer le paiement ${index + 1}`}
                 onClick={() => removePayment(index)}
                 disabled={paymentFields.length <= 1}
                 sx={{ mt: 0.5 }}
@@ -142,29 +144,21 @@ export const PaymentRows = ({
               >
                 <Close />
               </IconButton>
-            )}
-          </Box>
-        </Grid>
-      ))}
-      {!readOnly && (
-        <Grid size={{ xs: 12 }}>
-          <Button
-            variant="outlined"
-            size="small"
-            type="button"
-            onClick={() =>
-              appendPayment({
-                method: "cash",
-                amount: 0,
-                gift_card_barcode: undefined,
-                gift_card_id: undefined,
-              })
-            }
-          >
-            + payment
-          </Button>
-        </Grid>
-      )}
+            </Box>
+          </Grid>
+        );
+      })}
+      <Grid size={{ xs: 12 }}>
+        <Button
+          variant="outlined"
+          size="small"
+          type="button"
+          fullWidth
+          onClick={() => appendPayment(emptyPaymentSplit())}
+        >
+          + paiement
+        </Button>
+      </Grid>
     </>
   );
 };

@@ -10,7 +10,7 @@ interface PaymentChipsProps {
   /** The Payments of the Sale, in order: form splits and saved Payments both fit. */
   payments: readonly {
     /** Unset while no Payment method has been chosen: such a Payment gets no chip. */
-    method?: PaymentMethodValue;
+    method?: PaymentMethodValue | null;
     amount: number | "";
   }[];
 }

@@ -146,6 +146,28 @@ export const getPaymentBalance = (totalPaid: number, cartTotal: number) => {
   };
 };
 
+/** What the Payment-method guard reads from a Payment: its Payment method (null until chosen) and its amount ("" when empty). */
+type PaymentEntry = {
+  method?: string | null;
+  amount?: number | "" | null;
+};
+
+const getEnteredAmount = (payment: PaymentEntry) => Number(payment.amount) || 0;
+
+/** A Payment with an amount but no Payment method yet: the Sale cannot be recorded. */
+export const isPaymentMissingMethod = (payment: PaymentEntry) =>
+  payment.method == null && getEnteredAmount(payment) > 0;
+
+/** Whether a Payment with an amount still has no Payment method (the till and the edit dialog refuse the Sale). */
+export const hasPaymentMissingMethod = (payments: readonly PaymentEntry[]) =>
+  payments.some(isPaymentMissingMethod);
+
+/** A Payment the Sale records: it has a Payment method and an amount. Payments with no amount are dropped. */
+export const isRecordedPayment = <T extends PaymentEntry>(
+  payment: T,
+): payment is T & { method: NonNullable<T["method"]>; amount: number } =>
+  payment.method != null && getEnteredAmount(payment) > 0;
+
 /** Whether a cash-session écart is non-zero at cent precision (display / alerts). */
 export const hasSignificantCashDifference = (difference: number) =>
   roundCurrency(Math.abs(difference)) > 0;

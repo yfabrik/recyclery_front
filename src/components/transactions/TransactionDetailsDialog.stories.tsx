@@ -404,3 +404,55 @@ export const EditShowsEditablePaymentRows: Story = {
     ).not.toBeInTheDocument();
   },
 };
+
+/** Saved Payments keep their mode; a Payment added in the dialog starts empty, like at the till. */
+export const EditAddedPaymentNeedsMode: Story = {
+  render: () => {
+    const onSubmit = fn((data: CartFormOutput) => data).mockName("onSubmit");
+    setSubmitSpy(onSubmit);
+    return (
+      <DialogHarness
+        form={multiPayForm}
+        onSubmit={onSubmit as (data: CartFormOutput) => void}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const screen = await waitFor(() => dialogScreen(canvasElement));
+    const row = (position: number) =>
+      within(screen.getByRole("group", { name: `Paiement ${position}` }));
+    const isPressed = (position: number, name: string) =>
+      row(position).getByRole("button", { name }).getAttribute("aria-pressed");
+
+    await waitFor(() => expect(isPressed(1, "Espèces")).toBe("true"));
+    await expect(isPressed(2, "Carte bancaire")).toBe("true");
+
+    await userEvent.click(screen.getByRole("button", { name: "+ paiement" }));
+    for (const name of ["Espèces", "Carte bancaire", "Chèque", "Virement"]) {
+      await expect(isPressed(3, name)).toBe("false");
+    }
+    const amount = row(3).getByLabelText(/Montant/i);
+    await expect(amount).toHaveValue(null);
+    await userEvent.type(amount, "2");
+
+    const save = screen.getByRole("button", { name: /Enregistrer/i });
+    await userEvent.click(save);
+    await waitFor(() =>
+      expect(
+        row(3).getByText("Choisissez le mode de paiement"),
+      ).toBeInTheDocument(),
+    );
+    expect(getSubmitSpy()).not.toHaveBeenCalled();
+
+    await userEvent.click(row(3).getByRole("button", { name: "Chèque" }));
+    await userEvent.click(save);
+    const onSubmit = getSubmitSpy()!;
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    const payload = onSubmit.mock.calls[0]?.[0] as CartFormOutput;
+    expect(buildUpdateTransactionBody(payload, 101).payments).toEqual([
+      { method: "cash", amount: 10, gift_card_code: undefined },
+      { method: "card", amount: 5, gift_card_code: undefined },
+      { method: "check", amount: 2, gift_card_code: undefined },
+    ]);
+  },
+};
