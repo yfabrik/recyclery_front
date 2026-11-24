@@ -50,11 +50,14 @@ describe("cartFormSchema payment gate", () => {
   });
 
   it("accepts classic 0.10 float cart when paying rounded total", () => {
-    const form = buildCartForm([
-      makeCartItem({ name: "A", price: 0.1, quantity: 3 }),
-      makeCartItem({ name: "B", price: 0.1, quantity: 3, barcode: "B" }),
-      makeCartItem({ name: "C", price: 0.1, quantity: 3, barcode: "C" }),
-    ]);
+    const form = buildCartForm(
+      [
+        makeCartItem({ name: "A", price: 0.1, quantity: 3 }),
+        makeCartItem({ name: "B", price: 0.1, quantity: 3, barcode: "B" }),
+        makeCartItem({ name: "C", price: 0.1, quantity: 3, barcode: "C" }),
+      ],
+      { paidWith: "cash" },
+    );
     expect(form.payment_splits[0]?.amount).toBe(0.9);
     expect(cartFormSchema.safeParse(form).success).toBe(true);
   });

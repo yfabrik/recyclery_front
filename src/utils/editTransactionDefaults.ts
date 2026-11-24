@@ -16,8 +16,9 @@ const buildInitialPaymentSplits = (
     }));
   }
 
+  // A mixed Sale saved without its Payment lines: the modes are unknown, so none is guessed.
   if (transaction.payment_method === "mixed") {
-    return [{ method: "cash", amount: Number(transaction.total_amount) }];
+    return [{ method: null, amount: Number(transaction.total_amount) }];
   }
 
   return [

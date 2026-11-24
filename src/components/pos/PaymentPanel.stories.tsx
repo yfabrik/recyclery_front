@@ -169,7 +169,9 @@ export const UnderpayDisabled: Story = {
 /** Cash only: the button names Espèces and takes its green. */
 export const ExactPayFloatEnabled: Story = {
   render: () => (
-    <PaymentPanelHarness defaults={buildCartForm(floatThreeLinesCart)} />
+    <PaymentPanelHarness
+      defaults={buildCartForm(floatThreeLinesCart, { paidWith: "cash" })}
+    />
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -187,6 +189,7 @@ export const GlobalPromoExactPaySubmit: Story = {
     <PaymentPanelHarness
       defaults={buildCartForm(fractionalGlobalPromoCart, {
         global_promotion: { type: "percent", value: 10 },
+        paidWith: "cash",
       })}
       onSubmit={submitSpy.create()}
     />
@@ -523,7 +526,9 @@ function TillHarness({ onSell }: { onSell: (body: unknown) => void }) {
         }
         onSell(body);
         return ok({
-          transaction: makeSellTransaction(buildCartForm(fractionalGlobalPromoCart)),
+          transaction: makeSellTransaction(
+            buildCartForm(fractionalGlobalPromoCart, { paidWith: "cash" }),
+          ),
         });
       },
     });
