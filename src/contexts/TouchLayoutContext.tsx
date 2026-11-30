@@ -8,40 +8,78 @@ import {
 } from "react";
 
 const STORAGE_KEY = "touchLayout";
+const CARD_LOOK_STORAGE_KEY = "touchCardLook";
+
+/** How the touch pickers draw their options: vertical cards or horizontal tiles. */
+export type CardLook = "cards" | "tiles";
 
 interface TouchLayoutContextValue {
   isTouchLayout: boolean;
   toggleTouchLayout: () => void;
+  cardLook: CardLook;
+  toggleCardLook: () => void;
 }
 
 const TouchLayoutContext = createContext<TouchLayoutContextValue | null>(null);
 
-function readStoredTouchLayout(): boolean {
+function readStorage(key: string): string | null {
   try {
-    return localStorage.getItem(STORAGE_KEY) === "true";
+    return localStorage.getItem(key);
   } catch {
-    return false;
+    return null;
   }
 }
 
-export function TouchLayoutProvider({ children }: { children: ReactNode }) {
-  const [isTouchLayout, setIsTouchLayout] = useState(readStoredTouchLayout);
+function writeStorage(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+const readStoredTouchLayout = () => readStorage(STORAGE_KEY) === "true";
+
+const readStoredCardLook = (): CardLook =>
+  readStorage(CARD_LOOK_STORAGE_KEY) === "tiles" ? "tiles" : "cards";
+
+export function TouchLayoutProvider({
+  children,
+  initialTouchLayout,
+  initialCardLook,
+}: {
+  children: ReactNode;
+  /** Overrides the value saved on the device (Storybook). */
+  initialTouchLayout?: boolean;
+  /** Overrides the value saved on the device (Storybook). */
+  initialCardLook?: CardLook;
+}) {
+  const [isTouchLayout, setIsTouchLayout] = useState(
+    () => initialTouchLayout ?? readStoredTouchLayout(),
+  );
+  const [cardLook, setCardLook] = useState(
+    () => initialCardLook ?? readStoredCardLook(),
+  );
 
   const toggleTouchLayout = useCallback(() => {
     setIsTouchLayout((prev) => {
       const next = !prev;
-      try {
-        localStorage.setItem(STORAGE_KEY, String(next));
-      } catch {
-        // ignore storage errors
-      }
+      writeStorage(STORAGE_KEY, String(next));
+      return next;
+    });
+  }, []);
+
+  const toggleCardLook = useCallback(() => {
+    setCardLook((prev) => {
+      const next = prev === "cards" ? "tiles" : "cards";
+      writeStorage(CARD_LOOK_STORAGE_KEY, next);
       return next;
     });
   }, []);
 
   const value = useMemo(
-    () => ({ isTouchLayout, toggleTouchLayout }),
-    [isTouchLayout, toggleTouchLayout],
+    () => ({ isTouchLayout, toggleTouchLayout, cardLook, toggleCardLook }),
+    [isTouchLayout, toggleTouchLayout, cardLook, toggleCardLook],
   );
 
   return (

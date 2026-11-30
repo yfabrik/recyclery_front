@@ -5,8 +5,20 @@ import { ThemeProvider } from '@mui/material/styles'
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs'
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider'
 import 'dayjs/locale/fr'
+import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
-import theme from '../src/theme'
+import {
+  TouchLayoutProvider,
+  useTouchLayout,
+  type CardLook,
+} from '../src/contexts/TouchLayoutContext'
+import { getTheme } from '../src/theme'
+
+/** Same theme switch as the app: the touch theme while touch mode is on. */
+const TouchThemed = ({ children }: { children: ReactNode }) => {
+  const { isTouchLayout } = useTouchLayout()
+  return <ThemeProvider theme={getTheme(isTouchLayout)}>{children}</ThemeProvider>
+}
 
 const preview: Preview = {
   parameters: {
@@ -24,17 +36,59 @@ const preview: Preview = {
       test: 'todo'
     }
   },
+  // Toolbar switches for touch mode and the touch pickers' card look. A story pins them with
+  // `globals: { touchLayout: 'on' }` / `globals: { cardLook: 'tiles' }`.
+  globalTypes: {
+    touchLayout: {
+      description: 'Mode tactile',
+      toolbar: {
+        title: 'Mode tactile',
+        icon: 'mobile',
+        items: [
+          { value: 'off', title: 'Mode classique' },
+          { value: 'on', title: 'Mode tactile' },
+        ],
+        dynamicTitle: true,
+      },
+    },
+    cardLook: {
+      description: 'Look des cartes en mode tactile',
+      toolbar: {
+        title: 'Cartes',
+        icon: 'component',
+        items: [
+          { value: 'cards', title: 'Cartes' },
+          { value: 'tiles', title: 'Tuiles' },
+        ],
+        dynamicTitle: true,
+      },
+    },
+  },
+  initialGlobals: {
+    touchLayout: 'off',
+    cardLook: 'cards',
+  },
   decorators: [
-    (Story) => (
-      <MemoryRouter>
-        <ThemeProvider theme={theme}>
-          <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="fr">
-            <CssBaseline />
-            <Story />
-          </LocalizationProvider>
-        </ThemeProvider>
-      </MemoryRouter>
-    ),
+    (Story, context) => {
+      const isTouchLayout = context.globals.touchLayout === 'on'
+      const cardLook: CardLook = context.globals.cardLook === 'tiles' ? 'tiles' : 'cards'
+      return (
+        <TouchLayoutProvider
+          key={`${isTouchLayout}-${cardLook}`}
+          initialTouchLayout={isTouchLayout}
+          initialCardLook={cardLook}
+        >
+          <MemoryRouter>
+            <TouchThemed>
+              <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="fr">
+                <CssBaseline />
+                <Story />
+              </LocalizationProvider>
+            </TouchThemed>
+          </MemoryRouter>
+        </TouchLayoutProvider>
+      )
+    },
     // Append a submit button to any story that exposes a `formId` arg, so the
     // form can be submitted and its payload logged to the Actions panel.
     // Opt out per-story/meta with `parameters: { formSubmit: false }`.
