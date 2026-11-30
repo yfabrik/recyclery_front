@@ -5,6 +5,7 @@ import type {
   DetailSalesTransactionResponse,
   ListRefundsResponse,
   ListSalesTransactionsResponse,
+  SalesHistoryStatsResponse,
   SalesTransactionStatsResponse,
   UpdateSalesTransactionResponse
 } from "@recyclerie/api/responses/salesTransactions";
@@ -48,6 +49,18 @@ export const getTransactions = (
   axiosInstance.get<ListSalesTransactionsResponse>("/api/sales-transactions", {
     params: { ...filters, include: filters?.include?.toString() },
   });
+
+/** The list's filters without `include` and paging, which the breakdown ignores. */
+export type transactionsHistoryStatsFilters = Omit<TransactionListFilterInput, "include">;
+
+/** The transactions `getTransactions` lists for the same filters, broken down by type and by payment method. */
+export const getTransactionsHistoryStats = (
+  filters: transactionsHistoryStatsFilters,
+): Promise<AxiosResponse<SalesHistoryStatsResponse>> =>
+  axiosInstance.get<SalesHistoryStatsResponse>(
+    "/api/sales-transactions/stats/history",
+    { params: filters },
+  );
 
 export const getTranscationStats = (
   filters: TransactionStatsFilterInput,

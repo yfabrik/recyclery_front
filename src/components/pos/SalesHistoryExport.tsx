@@ -27,7 +27,10 @@ export const SalesHistoryExport = ({
     const query: transactionsFilters = {
       store_id: storeId,
       include: ["refund", "items"],
-      ...(scope === "filtered" ? toSaleHistoryQuery(filters) : {}),
+      // "filtered" follows the switch; "all" is the whole Store, all dates.
+      ...(scope === "filtered"
+        ? toSaleHistoryQuery(filters, activeSession.id)
+        : {}),
     };
     const stamp = new Date().toISOString().slice(0, 10);
 
@@ -37,10 +40,6 @@ export const SalesHistoryExport = ({
         scope === "filtered"
           ? `sales-history-filtered-${stamp}.csv`
           : `sales-history-all-${stamp}.csv`,
-      keep: (transaction) =>
-        transaction.CashSession?.cash_register_id ===
-          activeSession.cash_register_id ||
-        transaction.cash_session_id === activeSession.id,
     });
   };
 
