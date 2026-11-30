@@ -22,9 +22,9 @@ import {
   Storage,
   Backup,
   Update,
-  Info,
 } from '@mui/icons-material';
 import { toast } from 'react-toastify';
+import { DatabaseInfoItem } from '../components/settings/DatabaseInfoItem';
 
 const Settings = () => {
   const handleSave = () => {
@@ -176,15 +176,7 @@ const Settings = () => {
                   />
                 </ListItem>
                 
-                <ListItem>
-                  <ListItemIcon>
-                    <Info />
-                  </ListItemIcon>
-                  <ListItemText
-                    primary="Base de données"
-                    secondary="SQLite - 2.3 MB utilisés"
-                  />
-                </ListItem>
+                <DatabaseInfoItem />
               </List>
               
               <Box sx={{ mt: 2, display: 'flex', gap: 1 }}>
