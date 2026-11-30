@@ -90,6 +90,7 @@ export const EmployeeDayDialog = ({ open, onClose, onCloseWithChanges, employee,
                 onAddRange={editor.addRange}
                 onRemoveRange={editor.removeRange}
                 onUpdateRange={editor.updateRange}
+                onCommitRange={editor.commitRange}
               />
             )}
           </Loading>

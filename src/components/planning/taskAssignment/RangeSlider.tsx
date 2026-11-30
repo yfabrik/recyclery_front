@@ -15,14 +15,17 @@ type RangeSliderProps = {
   color: string;
   free: readonly MinuteWindow[];
   employeeName: string;
+  /** Each new position while the thumb moves. */
   onChange: (start: number, end: number) => void;
+  /** The thumb was released (mouse up, touch end), or a key moved it. */
+  onCommit: () => void;
 };
 
 /**
  * A range sitting in a blocked zone is shown as is; a drag snaps it into the nearest
  * allowed window (`free`), or is ignored if there is none.
  */
-export const RangeSlider = ({ task, range, label, color, free, employeeName, onChange }: RangeSliderProps) => {
+export const RangeSlider = ({ task, range, label, color, free, employeeName, onChange, onCommit }: RangeSliderProps) => {
   const blocked = subtractWindows(task, free);
   const pct = (value: number) => ((value - task.start) / (task.end - task.start)) * 100;
 
@@ -83,6 +86,8 @@ export const RangeSlider = ({ task, range, label, color, free, employeeName, onC
             if (!clamped) return;
             onChange(clamped[0], clamped[1]);
           }}
+          // MUI's committed value skips the clamping above: the caller keeps the position.
+          onChangeCommitted={() => onCommit()}
           sx={{
             position: "absolute",
             left: 0,

@@ -7,13 +7,9 @@ import {
   createTimeRange,
   deleteTimeRange,
   removeEmployeeFromTask,
-  updateTimeRange,
 } from "../../../services/api/tasks";
-import { useRevertingWriteQueue } from "../useRevertingWriteQueue";
+import { useRangeWrites } from "../useRangeWrites";
 import { deriveDayRows, seedDayRanges, type DayRange, type EmployeeDayRow } from "./localDay";
-
-/** How long to wait after the last drag tick before sending a Time range's new position. */
-const RANGE_WRITE_DEBOUNCE_MS = 400;
 
 interface UseEmployeeDayEditorOptions {
   employeeId: number;
@@ -87,7 +83,12 @@ export function useEmployeeDayEditor({ employeeId, day, isFetching, open, refetc
     if (serverDay) seedFromServer(serverDay);
     epochRef.current += 1;
   };
-  const { writeQueue, runWrite, hasChangesRef } = useRevertingWriteQueue(revertToServer);
+  const { writeQueue, runWrite, hasChangesRef, updateRange, commitRange } = useRangeWrites({
+    rangesRef,
+    setRanges: setRangesTracked,
+    revertToServer,
+    ownerOf: (range) => ({ taskId: range.taskId, employeeId }),
+  });
   const nextLocalId = useRef(0);
 
   /** Queues a write unless a revert happened since it was requested (its local effect is gone). */
@@ -203,37 +204,6 @@ export function useEmployeeDayEditor({ employeeId, day, isFetching, open, refetc
     enqueueDelete(current.taskId, current.id);
   };
 
-  /**
-   * Moves a Time range: the dialog follows at once, one write per range is sent once the
-   * dragging pauses. The caller keeps the range within its allowed windows (`rangeWindows`).
-   */
-  const updateRange = (range: Pick<DayRange, "key">, start: number, end: number) => {
-    hasChangesRef.current = true;
-    setRangesTracked((previous) =>
-      previous.map((candidate) => (candidate.key === range.key ? { ...candidate, start, end } : candidate)),
-    );
-    const epoch = epochRef.current;
-    writeQueue.scheduleDebounced(
-      range.key,
-      () => {
-        const current = rangesRef.current.find((candidate) => candidate.key === range.key);
-        // Gone, or a revert happened since this drag: the position it describes was discarded.
-        // A range still without an id cannot get here: its create was queued first, so it has
-        // settled (and given the range its id) before this write runs.
-        if (!current || current.id == null || epoch !== epochRef.current) return Promise.resolve();
-        return runWrite(
-          () =>
-            updateTimeRange(current.taskId, employeeId, current.id!, {
-              start_time: minutesToTime(current.start),
-              end_time: minutesToTime(current.end),
-            }),
-          "Erreur lors de la modification de la plage horaire",
-        );
-      },
-      RANGE_WRITE_DEBOUNCE_MS,
-    );
-  };
-
   /** Removes the Employee from an `assigned` Task: all their Time ranges on it. */
   const unassignTask = (taskId: number) => {
     const held = rangesRef.current.filter((range) => range.taskId === taskId);
@@ -266,5 +236,5 @@ export function useEmployeeDayEditor({ employeeId, day, isFetching, open, refetc
     return changed;
   };
 
-  return { ready, rows, ranges, assignTask, unassignTask, addRange, removeRange, updateRange, finish };
+  return { ready, rows, ranges, assignTask, unassignTask, addRange, removeRange, updateRange, commitRange, finish };
 }

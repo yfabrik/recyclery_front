@@ -1,45 +1,46 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTimeRangeWriteQueue } from "./timeRangeWriteQueue";
 
+/** A promise the test settles itself, standing in for a request in flight. */
+const deferred = () => {
+  let resolve: () => void = () => {};
+  const promise = new Promise<void>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve: () => resolve() };
+};
+
 describe("createTimeRangeWriteQueue", () => {
-  it("sends two quick edits to different ranges in submission order", async () => {
+  it("sends edits to different ranges in submission order", async () => {
     const order: string[] = [];
     const queue = createTimeRangeWriteQueue();
 
-    queue.scheduleDebounced(
-      "range-1",
-      async () => {
-        order.push("a");
-      },
-      20,
-    );
-    queue.scheduleDebounced(
-      "range-2",
-      async () => {
-        order.push("b");
-      },
-      20,
-    );
+    queue.enqueueLatest("range-1", async () => {
+      order.push("a");
+    });
+    queue.enqueueLatest("range-2", async () => {
+      order.push("b");
+    });
 
     await queue.flush();
 
     expect(order).toEqual(["a", "b"]);
   });
 
-  it("collapses rapid edits to the same range into only the latest value", async () => {
+  it("sends only the latest of the writes waiting for the same range", async () => {
     const order: number[] = [];
     const queue = createTimeRangeWriteQueue();
+    const request = deferred();
+    // Holds the queue, as a slow request would.
+    queue.enqueue(() => request.promise);
 
     for (const value of [1, 2, 3]) {
-      queue.scheduleDebounced(
-        "range-1",
-        async () => {
-          order.push(value);
-        },
-        20,
-      );
+      queue.enqueueLatest("range-1", async () => {
+        order.push(value);
+      });
     }
 
+    request.resolve();
     await queue.flush();
 
     expect(order).toEqual([3]);
@@ -85,25 +86,32 @@ describe("createTimeRangeWriteQueue", () => {
     expect(after).toHaveBeenCalledTimes(1);
   });
 
-  it("closing the dialog flushes pending debounced writes immediately", async () => {
-    const write = vi.fn(async () => {});
+  it("flush waits for the write in flight and those queued behind it, one at a time", async () => {
+    const order: string[] = [];
     const queue = createTimeRangeWriteQueue();
-
-    // A wait long enough that it would never fire on its own within this test.
-    queue.scheduleDebounced("range-1", write, 10_000);
+    queue.enqueue(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      order.push("in flight");
+    });
+    queue.enqueue(async () => {
+      order.push("queued");
+    });
 
     await queue.flush();
 
-    expect(write).toHaveBeenCalledTimes(1);
+    expect(order).toEqual(["in flight", "queued"]);
   });
 
-  it("cancel drops a pending debounced write for that key", async () => {
+  it("cancel drops a waiting write for that key", async () => {
     const write = vi.fn(async () => {});
     const queue = createTimeRangeWriteQueue();
+    const request = deferred();
+    queue.enqueue(() => request.promise);
 
-    queue.scheduleDebounced("range-1", write, 20);
+    queue.enqueueLatest("range-1", write);
     queue.cancel("range-1");
 
+    request.resolve();
     await queue.flush();
 
     expect(write).not.toHaveBeenCalled();

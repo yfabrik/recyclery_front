@@ -1,7 +1,7 @@
 /**
  * Stories for the real assignment dialog, wired to the `/api/tasks/:id` endpoints.
  * Axios is monkey-patched per story with a tiny in-memory "server" (same pattern as
- * `StoreStats.stories.tsx`), so these exercise the actual fetch/mutate/debounce/queue
+ * `StoreStats.stories.tsx`), so these exercise the actual fetch/mutate/queue
  * logic, not a mock component.
  */
 import type { Meta, StoryObj } from "@storybook/react-vite";

@@ -29,6 +29,8 @@ interface EmployeeDayViewProps {
   onRemoveRange: (range: DayRange) => void;
   /** Moves a Time range. */
   onUpdateRange: (range: DayRange, start: number, end: number) => void;
+  /** Saves a moved Time range, once its slider is released. */
+  onCommitRange: (range: DayRange) => void;
 }
 
 /** An Employee on Vacation with nothing assigned: the server refuses any new Assignment that day. */
@@ -52,6 +54,7 @@ export const EmployeeDayView = ({
   onAddRange,
   onRemoveRange,
   onUpdateRange,
+  onCommitRange,
 }: EmployeeDayViewProps) => {
   const { assigned, others } = splitRows(rows);
   // On Vacation but still holding Tasks is a Vacation conflict, shown by its own banner.
@@ -114,6 +117,7 @@ export const EmployeeDayView = ({
                   onAddRange={onAddRange}
                   onRemoveRange={onRemoveRange}
                   onUpdateRange={onUpdateRange}
+                  onCommitRange={onCommitRange}
                 />
               ))}
             </Stack>
