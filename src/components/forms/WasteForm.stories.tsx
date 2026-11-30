@@ -4,6 +4,7 @@ import {
   mockEcoOrganisms,
   noopSubmit,
 } from "../../stories/fixtures";
+import { expectSubcategoryRequired } from "../../stories/touchCategoryPicker";
 import { WasteForm } from "./WasteForm";
 
 const meta = {
@@ -55,5 +56,17 @@ export const Landfill: Story = {
       weight_kg: 45,
       notes: "Déchets non valorisables",
     },
+  },
+};
+
+/** A Subcategory is required: no empty card in the touch modal, and submit still refuses none. */
+export const TouchSubcategoryRequired: Story = {
+  globals: { touchLayout: "on" },
+  play: async ({ canvasElement }) => {
+    await expectSubcategoryRequired(canvasElement, {
+      categories: mockCategories,
+      submit: "Submit",
+      error: "Sous-catégorie requise",
+    });
   },
 };

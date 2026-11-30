@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { mockCategories } from "../../../stories/fixtures";
 import { toIsoDate } from "../../../services/dateService";
+import { expectCategoryFilter } from "../../../stories/touchCategoryPicker";
 import { WasteFilterForm } from "./WasteFilterForm";
 
 const today = toIsoDate(new Date());
@@ -35,3 +36,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+/** « Toutes » is a real choice here: a dashed card. A Category closes the modal, with no second step. */
+export const TouchCategoryFilter: Story = {
+  globals: { touchLayout: "on" },
+  play: async ({ canvasElement }) => {
+    await expectCategoryFilter(canvasElement, { allLabel: "Toutes", categories: mockCategories });
+  },
+};

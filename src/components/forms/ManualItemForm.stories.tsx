@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { mockCategories, noopSubmit } from "../../stories/fixtures";
+import { expectSubcategoryRequired } from "../../stories/touchCategoryPicker";
 import { ManualItemForm } from "./ManualItemForm";
 
 const meta = {
@@ -48,5 +49,17 @@ export const WithPromotion: Story = {
       promotion: 15,
       description: "Article en promo",
     },
+  },
+};
+
+/** A Subcategory is required: no empty card in the touch modal, and submit still refuses none. */
+export const TouchSubcategoryRequired: Story = {
+  globals: { touchLayout: "on" },
+  play: async ({ canvasElement }) => {
+    await expectSubcategoryRequired(canvasElement, {
+      categories: mockCategories,
+      submit: "Submit",
+      error: "Sous-categorie requise",
+    });
   },
 };

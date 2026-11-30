@@ -35,11 +35,13 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type ReactElement,
   type ReactNode,
 } from "react";
 import {
   Controller,
+  useController,
   useWatch,
   type Control,
   type ControllerProps,
@@ -60,9 +62,11 @@ import {
 import {
   TRANSACTION_TYPES,
 } from "../../constants/transactionTypes";
+import { useTouchLayout } from "../../contexts/TouchLayoutContext";
 import type { CategoryModel } from "../../interfaces/Models";
 import { MuiIconSelect, type MuiIconSelectProps } from "../MuiIconSelect";
 import { SelectedIcon } from "../SelectedIcon";
+import { CategoryPickerDialog, type CategoryPickerStep } from "./CategoryPickerDialog";
 import { parseHtmlNumberInput } from "./parseHtmlNumberInput";
 export interface BaseFormProps< TFieldValues extends FieldValues = FieldValues,TTransformedValues = TFieldValues> {
   formId: string;
@@ -759,34 +763,184 @@ type CategoryFieldProps<
   subcategoryLabel?: string;
   showIcons?: boolean;
   setValue?: UseFormSetValue<TFieldValues>;
+  /**
+   * An empty Subcategory is a valid answer (a Category promotion may cover the whole Category):
+   * the touch modal then offers it as a card. The dropdown always lists it.
+   */
+  subcategoryOptional?: boolean;
 };
 
-export const FormCategorySelect = <
-  TFieldValues extends FieldValues = FieldValues,
-  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
-  TTransformedValues = TFieldValues,
+/** Open state of the touch category modal. The step outlives closing, so the fade out keeps it. */
+const useCategoryPickerState = () => {
+  const { isTouchLayout } = useTouchLayout();
+  const [view, setView] = useState<{ open: boolean; step: CategoryPickerStep }>({
+    open: false,
+    step: "category",
+  });
+
+  const openAt = (step: CategoryPickerStep) => setView({ open: true, step });
+
+  return {
+    ...view,
+    isTouchLayout,
+    openAt,
+    close: () => setView((previous) => ({ ...previous, open: false })),
+    /** What tapping a field does in touch mode; undefined keeps the classic dropdown. */
+    touchOpen: (step: CategoryPickerStep) =>
+      isTouchLayout ? () => openAt(step) : undefined,
+  };
+};
+
+/**
+ * A FormSelect that, given `onTouchOpen`, keeps its look but calls it instead of opening its menu.
+ */
+const TouchPickerSelect = <
+  TFieldValues extends FieldValues,
+  TName extends FieldPath<TFieldValues>,
+  TTransformedValues,
+>({
+  onTouchOpen,
+  ...props
+}: Omit<
+  ComponentProps<typeof FormSelect<TFieldValues, TName, TTransformedValues>>,
+  "extraSelect"
+> & { onTouchOpen?: () => void }) => (
+  <FormSelect
+    // MUI decides on the first render whether `open` is controlled: without a remount, toggling
+    // touch mode under a mounted field would leave its menu opening.
+    key={onTouchOpen ? "touch" : "classic"}
+    {...props}
+    extraSelect={
+      onTouchOpen && {
+        open: false,
+        onOpen: onTouchOpen,
+        SelectDisplayProps: { "aria-haspopup": "dialog" },
+      }
+    }
+  />
+);
+
+type CategoryPickerBindingProps<
+  TFieldValues extends FieldValues,
+  TCategoryName extends FieldPath<TFieldValues>,
+  TTransformedValues,
+> = Pick<
+  ComponentProps<typeof CategoryPickerDialog>,
+  "categories" | "filterCategories" | "emptyCategory" | "subcategoryStep"
+> & {
+  control: ControllerProps<TFieldValues, TCategoryName, TTransformedValues>["control"];
+  categoryFieldName: TCategoryName;
+  picker: ReturnType<typeof useCategoryPickerState>;
+};
+
+/** The touch category modal, writing the Category field. */
+const CategoryPicker = <
+  TFieldValues extends FieldValues,
+  TCategoryName extends FieldPath<TFieldValues>,
+  TTransformedValues,
 >({
   control,
-  name = "category_id" as TName,
-  label = "Catégorie",
+  categoryFieldName,
+  picker,
+  ...dialogProps
+}: CategoryPickerBindingProps<TFieldValues, TCategoryName, TTransformedValues>) => {
+  const { field } = useController({ control, name: categoryFieldName });
+
+  return (
+    <CategoryPickerDialog
+      {...dialogProps}
+      open={picker.open}
+      step={picker.step}
+      onStepChange={picker.openAt}
+      onClose={picker.close}
+      categoryId={field.value}
+      onPickCategory={field.onChange}
+    />
+  );
+};
+
+/** The same modal with its Subcategory step, writing both fields. */
+const CategorySubcategoryPicker = <
+  TFieldValues extends FieldValues,
+  TCategoryName extends FieldPath<TFieldValues>,
+  TSubcategoryName extends FieldPath<TFieldValues>,
+  TTransformedValues,
+>({
+  subcategoryFieldName,
+  subcategoryOptional,
+  emptyOptionLabel = "Aucune",
+  ...props
+}: Omit<
+  CategoryPickerBindingProps<TFieldValues, TCategoryName, TTransformedValues>,
+  "subcategoryStep"
+> & {
+  subcategoryFieldName: TSubcategoryName;
+  subcategoryOptional?: boolean;
+  emptyOptionLabel?: string;
+}) => {
+  const { field } = useController({ control: props.control, name: subcategoryFieldName });
+
+  return (
+    <CategoryPicker
+      {...props}
+      subcategoryStep={{
+        selectedId: field.value,
+        emptyLabel: subcategoryOptional ? emptyOptionLabel : undefined,
+        onPick: field.onChange,
+      }}
+    />
+  );
+};
+
+type CategorySelectProps<
+  TFieldValues extends FieldValues,
+  TName extends FieldPath<TFieldValues>,
+  TTransformedValues,
+> = FormControlProps<TFieldValues, TName, TTransformedValues> & {
+  categories: CategoryModel[];
+  showIcons?: boolean;
+  emptyOption?: {
+    value: string | number;
+    label: string;
+    /**
+     * Choosing nothing is a real choice (« Toutes » in a filter bar), not a placeholder: the touch
+     * modal then offers it as a card. The dropdown always lists it.
+     */
+    isChoice?: boolean;
+  };
+  filterCategories?: (cat: CategoryModel) => boolean;
+  extra?: FormControlOwnProps;
+};
+
+const CategorySelectField = <
+  TFieldValues extends FieldValues,
+  TName extends FieldPath<TFieldValues>,
+  TTransformedValues,
+>({
+  control,
+  name,
+  label,
   categories,
   showIcons = true,
   emptyOption,
   filterCategories,
   extra,
-}: FormControlProps<TFieldValues, TName, TTransformedValues> & {
-  categories: CategoryModel[];
-  showIcons?: boolean;
-  emptyOption?: { value: string | number; label: string };
-  filterCategories?: (cat: CategoryModel) => boolean;
-  extra?: FormControlOwnProps;
+  onTouchOpen,
+}: CategorySelectProps<TFieldValues, TName, TTransformedValues> & {
+  onTouchOpen?: () => void;
 }) => {
   const visibleCategories = filterCategories
     ? categories.filter(filterCategories)
     : categories;
 
   return (
-    <FormSelect control={control} name={name} label={label} extra={extra}>
+    <TouchPickerSelect
+      control={control}
+      name={name}
+      label={label}
+      extra={extra}
+      onTouchOpen={onTouchOpen}
+    >
       {emptyOption && (
         <MenuItem value={emptyOption.value}>{emptyOption.label}</MenuItem>
       )}
@@ -795,48 +949,83 @@ export const FormCategorySelect = <
           <CategoryOptionLabel category={category} showIcons={showIcons} />
         </MenuItem>
       ))}
-    </FormSelect>
+    </TouchPickerSelect>
   );
 };
 
-export const FormSubcategorySelect = <
+export const FormCategorySelect = <
   TFieldValues extends FieldValues = FieldValues,
-  TCategoryName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
-  TSubcategoryName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
   TTransformedValues = TFieldValues,
 >({
-  control,
-  categories,
-  categoryFieldName = "category_id" as TCategoryName,
-  subcategoryFieldName = "subcategory_id" as TSubcategoryName,
-  label = "Sous-catégorie",
-  showIcons = true,
-  hideWhenEmpty = true,
-  resetOnCategoryChange = true,
-  resetInvalidSelection = true,
-  emptyOptionLabel = "Aucune",
-  setValue,
-}: CategoryFieldProps<
-  TFieldValues,
-  TCategoryName,
-  TSubcategoryName,
-  TTransformedValues
-> & {
+  name = "category_id" as TName,
+  label = "Catégorie",
+  ...props
+}: CategorySelectProps<TFieldValues, TName, TTransformedValues>) => {
+  const picker = useCategoryPickerState();
+
+  return (
+    <>
+      <CategorySelectField
+        {...props}
+        name={name}
+        label={label}
+        onTouchOpen={picker.touchOpen("category")}
+      />
+      {picker.isTouchLayout && (
+        <CategoryPicker
+          control={props.control}
+          categoryFieldName={name}
+          categories={props.categories}
+          filterCategories={props.filterCategories}
+          emptyCategory={props.emptyOption?.isChoice ? props.emptyOption : undefined}
+          picker={picker}
+        />
+      )}
+    </>
+  );
+};
+
+type SubcategorySelectProps<
+  TFieldValues extends FieldValues,
+  TCategoryName extends FieldPath<TFieldValues>,
+  TSubcategoryName extends FieldPath<TFieldValues>,
+  TTransformedValues,
+> = CategoryFieldProps<TFieldValues, TCategoryName, TSubcategoryName, TTransformedValues> & {
   label?: string;
   hideWhenEmpty?: boolean;
   resetOnCategoryChange?: boolean;
   resetInvalidSelection?: boolean;
   emptyOptionLabel?: string;
+};
+
+const isEmptyOrListed = (subcategoryId: unknown, subcategories: CategoryModel[]) =>
+  subcategoryId === "" ||
+  subcategoryId == null ||
+  subcategories.some((cat) => String(cat.id) === String(subcategoryId));
+
+/** Empties the Subcategory when the Category changes, or when it is not one of the Category's. */
+const useSubcategoryResets = <
+  TFieldValues extends FieldValues,
+  TSubcategoryName extends FieldPath<TFieldValues>,
+>({
+  categoryId,
+  subcategoryId,
+  subcats,
+  setValue,
+  resetOnCategoryChange,
+  resetInvalidSelection,
+  subcategoryFieldName,
+}: {
+  categoryId: unknown;
+  subcategoryId: unknown;
+  subcats: CategoryModel[];
+  setValue: UseFormSetValue<TFieldValues> | undefined;
+  resetOnCategoryChange: boolean;
+  resetInvalidSelection: boolean;
+  subcategoryFieldName: TSubcategoryName;
 }) => {
-  const categoryId = useWatch({ control, name: categoryFieldName });
-  const subcategoryId = useWatch({ control, name: subcategoryFieldName });
-  const subcats = useMemo(
-    () => categories.find((c) => c.id == categoryId)?.subcategories ?? [],
-    [categories, categoryId],
-  );
-  const prevCategoryRef = useRef<
-    FieldPathValue<TFieldValues, TCategoryName> | undefined
-  >(undefined);
+  const prevCategoryRef = useRef<unknown>(undefined);
 
   useEffect(() => {
     if (!setValue || !resetOnCategoryChange) return;
@@ -859,33 +1048,69 @@ export const FormSubcategorySelect = <
 
   useEffect(() => {
     if (!setValue || !resetInvalidSelection) return;
-    const hasValidSubcategory =
-      subcategoryId === "" ||
-      subcategoryId == null ||
-      subcats.some((cat) => String(cat.id) === String(subcategoryId));
-    if (!hasValidSubcategory) {
+    if (!isEmptyOrListed(subcategoryId, subcats)) {
       setValue(
         subcategoryFieldName,
         "" as FieldPathValue<TFieldValues, TSubcategoryName>,
       );
     }
   }, [subcategoryId, subcats, setValue, resetInvalidSelection, subcategoryFieldName]);
+};
 
-  const hasValidSubcategory =
-    subcategoryId === "" ||
-    subcategoryId == null ||
-    subcats.some((cat) => String(cat.id) === String(subcategoryId));
+const SubcategorySelectField = <
+  TFieldValues extends FieldValues,
+  TCategoryName extends FieldPath<TFieldValues>,
+  TSubcategoryName extends FieldPath<TFieldValues>,
+  TTransformedValues,
+>({
+  control,
+  categories,
+  categoryFieldName = "category_id" as TCategoryName,
+  subcategoryFieldName = "subcategory_id" as TSubcategoryName,
+  label = "Sous-catégorie",
+  showIcons = true,
+  hideWhenEmpty = true,
+  resetOnCategoryChange = true,
+  resetInvalidSelection = true,
+  emptyOptionLabel = "Aucune",
+  setValue,
+  onTouchOpen,
+}: SubcategorySelectProps<
+  TFieldValues,
+  TCategoryName,
+  TSubcategoryName,
+  TTransformedValues
+> & {
+  onTouchOpen?: () => void;
+}) => {
+  const categoryId = useWatch({ control, name: categoryFieldName });
+  const subcategoryId = useWatch({ control, name: subcategoryFieldName });
+  const subcats = useMemo(
+    () => categories.find((c) => c.id == categoryId)?.subcategories ?? [],
+    [categories, categoryId],
+  );
+  useSubcategoryResets({
+    categoryId,
+    subcategoryId,
+    subcats,
+    setValue,
+    resetOnCategoryChange,
+    resetInvalidSelection,
+    subcategoryFieldName,
+  });
+  const hasValidSubcategory = isEmptyOrListed(subcategoryId, subcats);
 
   if (hideWhenEmpty && (subcats.length === 0 || !hasValidSubcategory)) {
     return null;
   }
 
   return (
-    <FormSelect
+    <TouchPickerSelect
       control={control}
       name={subcategoryFieldName}
       label={label}
       extra={{ disabled: subcats.length < 1 }}
+      onTouchOpen={onTouchOpen}
     >
       <MenuItem value="">{emptyOptionLabel}</MenuItem>
       {subcats.map((cat) => (
@@ -893,7 +1118,47 @@ export const FormSubcategorySelect = <
           <CategoryOptionLabel category={cat} showIcons={showIcons} />
         </MenuItem>
       ))}
-    </FormSelect>
+    </TouchPickerSelect>
+  );
+};
+
+export const FormSubcategorySelect = <
+  TFieldValues extends FieldValues = FieldValues,
+  TCategoryName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+  TSubcategoryName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+  TTransformedValues = TFieldValues,
+>({
+  categoryFieldName = "category_id" as TCategoryName,
+  subcategoryFieldName = "subcategory_id" as TSubcategoryName,
+  ...props
+}: SubcategorySelectProps<
+  TFieldValues,
+  TCategoryName,
+  TSubcategoryName,
+  TTransformedValues
+>) => {
+  const picker = useCategoryPickerState();
+
+  return (
+    <>
+      <SubcategorySelectField
+        {...props}
+        categoryFieldName={categoryFieldName}
+        subcategoryFieldName={subcategoryFieldName}
+        onTouchOpen={picker.touchOpen("subcategory")}
+      />
+      {picker.isTouchLayout && (
+        <CategorySubcategoryPicker
+          control={props.control}
+          categories={props.categories}
+          categoryFieldName={categoryFieldName}
+          subcategoryFieldName={subcategoryFieldName}
+          subcategoryOptional={props.subcategoryOptional}
+          emptyOptionLabel={props.emptyOptionLabel}
+          picker={picker}
+        />
+      )}
+    </>
   );
 };
 
@@ -919,6 +1184,7 @@ export const FormCategorySubcategoryFields = <
   categoryEmptyOption,
   filterCategories,
   categoryExtra,
+  subcategoryOptional,
 }: CategoryFieldProps<
   TFieldValues,
   TCategoryName,
@@ -933,34 +1199,52 @@ export const FormCategorySubcategoryFields = <
   categoryEmptyOption?: { value: string | number; label: string };
   filterCategories?: (cat: CategoryModel) => boolean;
   categoryExtra?: FormControlOwnProps;
-}) => (
-  <>
-    <Grid size={gridSize}>
-      <FormCategorySelect
-        control={control}
-        name={categoryFieldName}
-        label={categoryLabel}
-        categories={categories}
-        showIcons={showIcons}
-        emptyOption={categoryEmptyOption}
-        filterCategories={filterCategories}
-        extra={categoryExtra}
-      />
-    </Grid>
-    <Grid size={gridSize}>
-      <FormSubcategorySelect
-        control={control}
-        categories={categories}
-        setValue={setValue}
-        categoryFieldName={categoryFieldName}
-        subcategoryFieldName={subcategoryFieldName}
-        label={subcategoryLabel}
-        showIcons={showIcons}
-        hideWhenEmpty={hideWhenEmpty}
-        resetOnCategoryChange={resetOnCategoryChange}
-        resetInvalidSelection={resetInvalidSelection}
-        emptyOptionLabel={emptyOptionLabel}
-      />
-    </Grid>
-  </>
-);
+}) => {
+  const picker = useCategoryPickerState();
+
+  return (
+    <>
+      <Grid size={gridSize}>
+        <CategorySelectField
+          onTouchOpen={picker.touchOpen("category")}
+          control={control}
+          name={categoryFieldName}
+          label={categoryLabel}
+          categories={categories}
+          showIcons={showIcons}
+          emptyOption={categoryEmptyOption}
+          filterCategories={filterCategories}
+          extra={categoryExtra}
+        />
+      </Grid>
+      <Grid size={gridSize}>
+        <SubcategorySelectField
+          control={control}
+          categories={categories}
+          setValue={setValue}
+          categoryFieldName={categoryFieldName}
+          subcategoryFieldName={subcategoryFieldName}
+          label={subcategoryLabel}
+          showIcons={showIcons}
+          hideWhenEmpty={hideWhenEmpty}
+          resetOnCategoryChange={resetOnCategoryChange}
+          resetInvalidSelection={resetInvalidSelection}
+          emptyOptionLabel={emptyOptionLabel}
+          onTouchOpen={picker.touchOpen("subcategory")}
+        />
+      </Grid>
+      {picker.isTouchLayout && (
+        <CategorySubcategoryPicker
+          control={control}
+          categories={categories}
+          filterCategories={filterCategories}
+          categoryFieldName={categoryFieldName}
+          subcategoryFieldName={subcategoryFieldName}
+          subcategoryOptional={subcategoryOptional}
+          emptyOptionLabel={emptyOptionLabel}
+          picker={picker}
+        />
+      )}
+    </>
+  );
+};

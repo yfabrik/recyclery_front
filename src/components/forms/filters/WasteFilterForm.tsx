@@ -61,7 +61,7 @@ export const WasteFilterForm = ({ categories, defaultValues, onChange }: WasteFi
                     name="category_id"
                     label="Catégorie"
                     categories={categories}
-                    emptyOption={{ value: "", label: "Toutes" }}
+                    emptyOption={{ value: "", label: "Toutes", isChoice: true }}
                     extra={{ size: "small" }}
                 />
             </Grid>

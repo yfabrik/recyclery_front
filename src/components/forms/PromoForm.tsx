@@ -92,6 +92,7 @@ export const PromoForm = ({
                 categories={categories}
                 setValue={form.setValue}
                 hideWhenEmpty={false}
+                subcategoryOptional
             />
             <Grid size={{ xs: 12, md: 6 }}>
                 <FormDate control={form.control} label="date de debut" name="startDate"></FormDate>

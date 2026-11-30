@@ -1,6 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
 import { mockCategories, mockStores, noopSubmit } from "../../stories/fixtures";
+import {
+  expectModalClosed,
+  openModal,
+  subcategoryField,
+} from "../../stories/touchCategoryPicker";
 import { PromoForm } from "./PromoForm";
 
 const meta = {
@@ -80,5 +85,23 @@ export const SubmitWithNullEndDate: Story = {
     expect(payload.endDate).toBeNull();
     expect(typeof payload.promotionValue).toBe("number");
     expect(payload.promotionValue).toBe(15);
+  },
+};
+
+/** A Category promotion may cover the whole Category: touch mode offers the « Aucune » card here. */
+export const TouchWholeCategory: Story = {
+  globals: { touchLayout: "on" },
+  args: { defaultValues: { category_id: 1, subcategory_id: 12 } },
+  play: async ({ canvasElement }) => {
+    const modal = await openModal(canvasElement, subcategoryField(canvasElement));
+    await expect(modal.card(/^Aucune$/)).toHaveStyle({ borderStyle: "dashed" });
+    await expect(modal.card(/^Aucune$/)).toHaveAttribute("aria-pressed", "false");
+
+    await modal.tap("Aucune");
+    await expectModalClosed(canvasElement);
+    await expect(subcategoryField(canvasElement)).toHaveTextContent("Aucune");
+
+    const reopened = await openModal(canvasElement, subcategoryField(canvasElement));
+    await expect(reopened.card(/^Aucune$/)).toHaveAttribute("aria-pressed", "true");
   },
 };
