@@ -1,4 +1,4 @@
-import { Home, LocalShipping, VolunteerActivism } from "@mui/icons-material";
+import { Home, LocalShipping, Storefront, VolunteerActivism } from "@mui/icons-material";
 import type { ReactElement } from "react";
 import type { ArrivalSourceType as ApiArrivalSourceType } from "@recyclerie/api/enums";
 
@@ -33,6 +33,11 @@ export const ARRIVAL_SOURCE_TYPES = defineArrivalSourceTypes([
     value: "house_clearance",
     label: "Vide Maison",
     icon: <Home />,
+  },
+  {
+    value: "distributor_store",
+    label: "Magasin Distributeur",
+    icon: <Storefront />,
   },
 ] as const);
 

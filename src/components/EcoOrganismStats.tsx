@@ -96,6 +96,10 @@ const defaultQuarters = (): QuarterEntry[] =>
           total_weight_kg: 0,
           categories: [] as QuarterEntry["quarterIn"]["categories"],
         },
+        distributor_store: {
+          total_weight_kg: 0,
+          categories: [] as QuarterEntry["quarterIn"]["categories"],
+        },
       },
     },
     quarterOut: {

@@ -231,7 +231,7 @@ export const ArrivalForm = ({
                 >
                   <Grid container spacing={2}>
                     {ARRIVAL_SOURCE_TYPES.map((source) => (
-                      <Grid size={{ xs: 12, md: 4 }} key={source.value}>
+                      <Grid size={{ xs: 12, md: 3 }} key={source.value}>
                         <FormRadioCard
                           label={source.label}
                           icon={source.icon}

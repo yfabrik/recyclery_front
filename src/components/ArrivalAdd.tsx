@@ -146,6 +146,16 @@ export const ArrivalAdd = ({
                 }
               </Typography>
             </Box>
+            <Box sx={{ display: "flex", justifyContent: "space-between" }}>
+              <Typography variant="body2">Magasins distributeurs:</Typography>
+              <Typography variant="body2" fontWeight="bold">
+                {
+                  arrivals.arrivals.filter(
+                    (arr) => arr.source_type === "distributor_store",
+                  ).length
+                }
+              </Typography>
+            </Box>
           </Box>
         </Paper>
       </Grid>

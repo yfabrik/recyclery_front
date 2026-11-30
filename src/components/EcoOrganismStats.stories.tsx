@@ -105,9 +105,10 @@ const normalizeQuarter = (quarter: RawQuarterStat): QuarterStat => {
       total_weight_kg: quarter.total_weight_kg,
       categories,
       by_source_type: {
-        point: buildQuarterStatForSource(categories, 0.5),
+        point: buildQuarterStatForSource(categories, 0.4),
         apport: buildQuarterStatForSource(categories, 0.3),
         house_clearance: buildQuarterStatForSource(categories, 0.2),
+        distributor_store: buildQuarterStatForSource(categories, 0.1),
       },
     },
     quarterSell: {
