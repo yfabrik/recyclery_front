@@ -3,7 +3,8 @@ import { Grid, MenuItem } from "@mui/material";
 import { useDebouncer } from "@tanstack/react-pacer";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { FormCategorySelect, FormDate, FormSelect } from "../FormBase";
+import { FormCategorySelect } from "../CategoryFields";
+import { FormDate, FormSelect } from "../FormBase";
 import type { CategoryModel } from "../../../interfaces/Models";
 import { ResetFiltersButton } from "./ResetFiltersButton";
 import { useQuery } from "@tanstack/react-query";
@@ -76,7 +77,7 @@ export const ArrivalFilterForm = ({ categories, defaultValues, onChange }: Filte
                         name="category_id"
                         label="Catégorie"
                         categories={categories}
-                        emptyOption={{ value: "", label: "Toutes les catégories" }}
+                        emptyOption={{ value: "", label: "Toutes les catégories", showInTouchModal: true }}
                     />
                 </Grid>
                 <Grid size={{ xs: 12, md: 3 }}>

@@ -7,41 +7,81 @@ import {
   type ReactNode,
 } from "react";
 
+import {
+  NEXT_OPTION_LOOK,
+  toOptionLook,
+  type OptionLook,
+} from "../constants/optionLooks";
+
 const STORAGE_KEY = "touchLayout";
+const OPTION_LOOK_STORAGE_KEY = "touchCardLook";
 
 interface TouchLayoutContextValue {
   isTouchLayout: boolean;
   toggleTouchLayout: () => void;
+  optionLook: OptionLook;
+  toggleOptionLook: () => void;
 }
 
 const TouchLayoutContext = createContext<TouchLayoutContextValue | null>(null);
 
-function readStoredTouchLayout(): boolean {
+function readStorage(key: string): string | null {
   try {
-    return localStorage.getItem(STORAGE_KEY) === "true";
+    return localStorage.getItem(key);
   } catch {
-    return false;
+    return null;
   }
 }
 
-export function TouchLayoutProvider({ children }: { children: ReactNode }) {
-  const [isTouchLayout, setIsTouchLayout] = useState(readStoredTouchLayout);
+function writeStorage(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+const readStoredTouchLayout = () => readStorage(STORAGE_KEY) === "true";
+
+const readStoredOptionLook = () => toOptionLook(readStorage(OPTION_LOOK_STORAGE_KEY));
+
+export function TouchLayoutProvider({
+  children,
+  initialTouchLayout,
+  initialOptionLook,
+}: {
+  children: ReactNode;
+  /** Overrides the value saved on the device (Storybook). */
+  initialTouchLayout?: boolean;
+  /** Overrides the value saved on the device (Storybook). */
+  initialOptionLook?: OptionLook;
+}) {
+  const [isTouchLayout, setIsTouchLayout] = useState(
+    () => initialTouchLayout ?? readStoredTouchLayout(),
+  );
+  const [optionLook, setOptionLook] = useState(
+    () => initialOptionLook ?? readStoredOptionLook(),
+  );
 
   const toggleTouchLayout = useCallback(() => {
     setIsTouchLayout((prev) => {
       const next = !prev;
-      try {
-        localStorage.setItem(STORAGE_KEY, String(next));
-      } catch {
-        // ignore storage errors
-      }
+      writeStorage(STORAGE_KEY, String(next));
+      return next;
+    });
+  }, []);
+
+  const toggleOptionLook = useCallback(() => {
+    setOptionLook((prev) => {
+      const next = NEXT_OPTION_LOOK[prev];
+      writeStorage(OPTION_LOOK_STORAGE_KEY, next);
       return next;
     });
   }, []);
 
   const value = useMemo(
-    () => ({ isTouchLayout, toggleTouchLayout }),
-    [isTouchLayout, toggleTouchLayout],
+    () => ({ isTouchLayout, toggleTouchLayout, optionLook, toggleOptionLook }),
+    [isTouchLayout, toggleTouchLayout, optionLook, toggleOptionLook],
   );
 
   return (

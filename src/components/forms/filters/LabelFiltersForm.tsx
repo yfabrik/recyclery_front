@@ -8,7 +8,8 @@ import type { CategoryModel } from "../../../interfaces/Models";
 import {
   LABELED_ITEM_STATUSES,
 } from "../../../constants/labeledItemStatuses";
-import { FormCategorySelect, FormDate, FormInput, FormSelect } from "../FormBase";
+import { FormCategorySelect } from "../CategoryFields";
+import { FormDate, FormInput, FormSelect } from "../FormBase";
 import { ResetFiltersButton } from "./ResetFiltersButton";
 import {
   LABEL_FILTER_FORM_DEFAULTS,
@@ -93,7 +94,7 @@ export const LabelFiltersForm = ({ defaultValues, onChange, categories }: Filter
                             name="category_id"
                             label="Catégorie"
                             categories={categories}
-                            emptyOption={{ value: "", label: "Toutes" }}
+                            emptyOption={{ value: "", label: "Toutes", showInTouchModal: true }}
                             filterCategories={(cat) => !cat.parent_id}
                         />
                     </Grid>

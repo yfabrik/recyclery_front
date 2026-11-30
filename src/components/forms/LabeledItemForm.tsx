@@ -14,8 +14,8 @@ import {
   type LabeledItemFormValues,
 } from "../../services/schema/item";
 import { usePrompt } from "../Prompt";
+import { FormCategorySubcategoryFields } from "./CategoryFields";
 import {
-  FormCategorySubcategoryFields,
   FormInput,
   FormNumber,
   FormSelect,

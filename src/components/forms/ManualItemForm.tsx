@@ -12,8 +12,8 @@ import {
   type ManualItemFormValues,
 } from "../../services/schema/item";
 import { usePrompt } from "../Prompt";
+import { FormCategorySubcategoryFields } from "./CategoryFields";
 import {
-  FormCategorySubcategoryFields,
   FormInput,
   FormNumber,
   type BaseFormProps,

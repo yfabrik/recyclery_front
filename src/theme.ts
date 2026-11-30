@@ -263,5 +263,3 @@ export const touchTheme = createTheme(
 export function getTheme(isTouch: boolean) {
   return isTouch ? touchTheme : theme;
 }
-
-export default theme;

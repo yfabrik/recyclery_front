@@ -4,6 +4,7 @@ import {
   mockCollectionPoints,
   noopSubmit,
 } from "../../stories/fixtures";
+import { expectSubcategoryRequired } from "../../stories/touchCategoryPicker";
 import { ArrivalForm } from "./ArrivalForm";
 
 const meta = {
@@ -54,5 +55,17 @@ export const Prefilled: Story = {
       source_type: "apport",
       source_details: "Don volontaire — famille Martin",
     },
+  },
+};
+
+/** A Subcategory is required: no empty option in the touch modal, and submit still refuses none. */
+export const TouchSubcategoryRequired: Story = {
+  globals: { touchLayout: "on" },
+  play: async ({ canvasElement }) => {
+    await expectSubcategoryRequired(canvasElement, {
+      categories: mockCategories,
+      submit: "Enregistrer",
+      error: "Sous-categorie requise",
+    });
   },
 };

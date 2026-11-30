@@ -3,7 +3,8 @@ import { Grid, MenuItem } from "@mui/material";
 import { useDebouncer } from "@tanstack/react-pacer";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { FormCategorySelect, FormDate, FormSelect } from "../FormBase";
+import { FormCategorySelect } from "../CategoryFields";
+import { FormDate, FormSelect } from "../FormBase";
 import { ResetFiltersButton } from "./ResetFiltersButton";
 import type { CategoryModel } from "../../../interfaces/Models";
 import { DISPOSAL_TYPES } from "../../../constants/disposalTypes";
@@ -61,7 +62,7 @@ export const WasteFilterForm = ({ categories, defaultValues, onChange }: WasteFi
                     name="category_id"
                     label="Catégorie"
                     categories={categories}
-                    emptyOption={{ value: "", label: "Toutes" }}
+                    emptyOption={{ value: "", label: "Toutes", showInTouchModal: true }}
                     extra={{ size: "small" }}
                 />
             </Grid>

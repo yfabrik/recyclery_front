@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { mockCategories, mockCollectionPoints } from "../../../stories/fixtures";
 import axiosInstance from "../../../services/api/axios";
 import { toIsoDate } from "../../../services/dateService";
+import { expectCategoryFilter } from "../../../stories/touchCategoryPicker";
 import { ArrivalFilterForm } from "./ArrivalFilterForm";
 
 function StoryWrapper() {
@@ -64,3 +65,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+/** « Toutes les catégories » is a real choice here: a dashed option. A Category closes the modal, with no second step. */
+export const TouchCategoryFilter: Story = {
+  globals: { touchLayout: "on" },
+  play: async ({ canvasElement }) => {
+    await expectCategoryFilter(canvasElement, { allLabel: "Toutes les catégories", categories: mockCategories });
+  },
+};

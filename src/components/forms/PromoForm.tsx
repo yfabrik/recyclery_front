@@ -8,7 +8,8 @@ import {
     type PromoFormOutput,
     type PromoFormValues,
 } from "../../services/schema/promotion"
-import { FormCategorySubcategoryFields, FormDate, FormMultiSelect, FormNumber, FormSwitch, type BaseFormProps } from "./FormBase"
+import { FormCategorySubcategoryFields } from "./CategoryFields"
+import { FormDate, FormMultiSelect, FormNumber, FormSwitch, type BaseFormProps } from "./FormBase"
 
 export type { PromoFormOutput, PromoFormValues }
 
@@ -92,6 +93,7 @@ export const PromoForm = ({
                 categories={categories}
                 setValue={form.setValue}
                 hideWhenEmpty={false}
+                subcategoryOptional
             />
             <Grid size={{ xs: 12, md: 6 }}>
                 <FormDate control={form.control} label="date de debut" name="startDate"></FormDate>
