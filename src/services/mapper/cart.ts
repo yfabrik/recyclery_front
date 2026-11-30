@@ -5,6 +5,8 @@ import type {
 import {
   getCartTotal,
   getCartTotalWithGlobalPromotion,
+  getTotalPaid,
+  isRecordedPayment,
   roundCurrency,
 } from "../cartService";
 import type { CartFormOutput } from "../schema/cart";
@@ -28,13 +30,8 @@ export const buildTransactionBody = (
     data.cart,
     data.global_promotion,
   );
-  const paymentAmount = data.payment_splits.reduce(
-    (sum, split) => sum + (Number(split.amount) || 0),
-    0,
-  );
-  const nonZeroSplits = data.payment_splits.filter(
-    (split) => Number(split.amount) > 0,
-  );
+  const paymentAmount = getTotalPaid(data.payment_splits);
+  const recordedPayments = data.payment_splits.filter(isRecordedPayment);
 
   return {
     cash_session_id: cashSessionId,
@@ -44,7 +41,7 @@ export const buildTransactionBody = (
     global_promotion_type: data.global_promotion.type,
     customer_postal_code:emptyToNull(data.customer_postal_code),
     payment_amount: roundCurrency(paymentAmount),
-    payments: nonZeroSplits.map((split) => ({
+    payments: recordedPayments.map((split) => ({
       method: split.method,
       amount: Number(split.amount) || 0,
       gift_card_code: split.gift_card_barcode,

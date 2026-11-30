@@ -4,8 +4,40 @@ import {
   formatCurrency,
   getCartTotalWithGlobalPromotion,
   isPaymentInsufficient,
+  isPaymentMissingMethod,
   roundCurrency,
 } from "../cartService";
+
+const PAYMENT_METHOD_REQUIRED_MESSAGE = "Choisissez le mode de paiement";
+
+/**
+ * One Payment of the Sale.
+ * - `method` is null until the cashier picks it (no Payment method is pre-selected). Null, not
+ *   undefined: react-hook-form would read an undefined field back from the form's default values.
+ * - `amount` is "" while the field is empty and counts as 0.
+ * A Payment with an amount needs a Payment method; one with no amount needs none and is dropped
+ * when the Sale is recorded. That rule is a refinement, not a required enum: a type error here
+ * would make zod skip the form-level total check.
+ */
+const paymentSplitSchema = z
+  .object({
+    method: z.enum(["cash", "card", "check", "giftcard", "transfer"]).nullable(),
+    amount: z
+      .union([z.literal(""), z.number().nonnegative()])
+      .transform((amount) => (amount === "" ? 0 : amount)),
+    gift_card_barcode: z.string().optional(),
+    gift_card_id: z.number().optional(),
+    gift_card_current_value: z.number().optional(),
+  })
+  .superRefine((split, ctx) => {
+    if (isPaymentMissingMethod(split)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["method"],
+        message: PAYMENT_METHOD_REQUIRED_MESSAGE,
+      });
+    }
+  });
 
 export const itemSchema = z.object({
   quantity: z.number().nonnegative(),
@@ -31,15 +63,7 @@ export const cartFormSchema = z
       value: z.number().nonnegative(),
     }),    
     payment_splits: z
-      .array(
-        z.object({
-          method: z.enum(["cash", "card", "check", "giftcard", "transfer"]),
-          amount: z.number().nonnegative(),
-          gift_card_barcode: z.string().optional(),
-          gift_card_id: z.number().optional(),
-          gift_card_current_value: z.number().optional(),
-        }),
-      )
+      .array(paymentSplitSchema)
       .min(1, "au moins un mode de paiement est requis"),
     customer_postal_code: z.union([
       z.literal(""),
@@ -79,3 +103,15 @@ export type CartFormOutput = z.infer<typeof cartFormSchema>;
 export type CartFormValues = z.input<typeof cartFormSchema>;
 export type CartItemInput = z.input<typeof itemSchema>;
 export type CartItem = z.infer<typeof itemSchema>;
+
+/**
+ * A Payment as the form holds it: `method` null until chosen, `amount` "" while empty. The
+ * parsed Payment (`CartFormOutput`) fits it too.
+ */
+export type PaymentSplitValues = CartFormValues["payment_splits"][number];
+
+/** A new Payment (fresh till, after a Sale, "+ paiement"): no Payment method and an empty amount. */
+export const emptyPaymentSplit = (): PaymentSplitValues => ({
+  method: null,
+  amount: "",
+});

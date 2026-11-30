@@ -83,6 +83,19 @@ describe("buildTransactionCartFormValues", () => {
     expect(updateBody.total_amount).toBe(20.98);
   });
 
+  it("leaves the Payment method unset for a mixed Sale saved without Payment lines", () => {
+    const transaction = makeSellTransaction(globalPromo33Form, {
+      payment_method: "mixed",
+      payments: [],
+    });
+
+    const formValues = buildTransactionCartFormValues(transaction, mockCategories);
+
+    expect(formValues.payment_splits).toEqual([
+      expect.objectContaining({ method: null, amount: 4.02 }),
+    ]);
+  });
+
   it("hydrates from relation when virtual fields are missing", () => {
     const base = makeSellTransaction(globalPromo33Form, {
       global_promotion: null,

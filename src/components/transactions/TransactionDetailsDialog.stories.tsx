@@ -13,33 +13,34 @@ import { buildUpdateTransactionBody } from "../../services/mapper/cart";
 import axiosInstance from "../../services/api/axios";
 import type { CartFormOutput } from "../../services/schema/cart";
 import {
+  buildCartForm,
   fractionalGlobalPromo10Form,
+  fractionalGlobalPromoCart,
   globalPromo33Form,
   makeSellTransaction,
+  multiPayForm,
 } from "../../stories/fixtures/posCart";
 import {
   matchFormattedCurrency,
   normalizeMoneyText,
 } from "../../stories/matchCurrency";
+import {
+  getPaymentChips,
+  paymentChipText,
+  paymentChipTexts,
+} from "../../stories/paymentChips";
+import { firstCallArg, storySpy } from "../../stories/storySpy";
 import { TransactionDetailsDialog } from "./TransactionDetailsDialog";
 
 type HarnessProps = {
   form: CartFormOutput;
   underpay?: boolean;
+  /** Defaults to true (the edit dialog); false shows the read-only details. */
+  editable?: boolean;
   onSubmit?: (data: CartFormOutput) => void;
 };
 
-type SubmitSpy = ReturnType<typeof fn>;
-
-const SUBMIT_SPY_KEY = "__posEditSubmitSpy";
-
-const getSubmitSpy = () =>
-  (globalThis as unknown as Record<string, SubmitSpy | undefined>)[SUBMIT_SPY_KEY];
-
-const setSubmitSpy = (spy: SubmitSpy) => {
-  (globalThis as unknown as Record<string, SubmitSpy | undefined>)[SUBMIT_SPY_KEY] =
-    spy;
-};
+const submitSpy = storySpy<(data: CartFormOutput) => void>("onSubmit");
 
 /** Dialog portals to document.body — locate portal there, then scope to dialog. */
 const dialogScreen = (canvasElement: HTMLElement) => {
@@ -50,6 +51,7 @@ const dialogScreen = (canvasElement: HTMLElement) => {
 function DialogHarness({
   form,
   underpay = false,
+  editable = true,
   onSubmit,
 }: HarnessProps) {
   const transaction = useMemo(() => {
@@ -119,7 +121,7 @@ function DialogHarness({
         onClose={() => undefined}
         transaction={transaction}
         categories={mockCategories}
-        editable
+        editable={editable}
         onSubmit={onSubmit}
       />
     </QueryClientProvider>
@@ -215,16 +217,9 @@ export const EditChangePromoUpdatesDue: Story = {
 };
 
 export const EditSaveSuccess: Story = {
-  render: () => {
-    const onSubmit = fn((data: CartFormOutput) => data).mockName("onSubmit");
-    setSubmitSpy(onSubmit);
-    return (
-      <DialogHarness
-        form={globalPromo33Form}
-        onSubmit={onSubmit as (data: CartFormOutput) => void}
-      />
-    );
-  },
+  render: () => (
+    <DialogHarness form={globalPromo33Form} onSubmit={submitSpy.create()} />
+  ),
   play: async ({ canvasElement }) => {
     const screen = await waitFor(() => dialogScreen(canvasElement));
     await waitFor(() =>
@@ -236,27 +231,22 @@ export const EditSaveSuccess: Story = {
       screen.getByRole("button", { name: /Enregistrer/i }),
     );
 
-    const onSubmit = getSubmitSpy()!;
+    const onSubmit = submitSpy.get();
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
-    const payload = onSubmit.mock.calls[0]?.[0] as CartFormOutput;
-    const mapped = buildUpdateTransactionBody(payload, 101);
+    const mapped = buildUpdateTransactionBody(firstCallArg(onSubmit), 101);
     expect(mapped.global_promotion).toBe(33);
     expect(mapped.total_amount).toBe(4.02);
   },
 };
 
 export const EditUnderpayDoesNotSubmit: Story = {
-  render: () => {
-    const onSubmit = fn((data: CartFormOutput) => data).mockName("onSubmit");
-    setSubmitSpy(onSubmit);
-    return (
-      <DialogHarness
-        form={globalPromo33Form}
-        underpay
-        onSubmit={onSubmit as (data: CartFormOutput) => void}
-      />
-    );
-  },
+  render: () => (
+    <DialogHarness
+      form={globalPromo33Form}
+      underpay
+      onSubmit={submitSpy.create()}
+    />
+  ),
   play: async ({ canvasElement }) => {
     const screen = await waitFor(() => dialogScreen(canvasElement));
     const save = await waitFor(() =>
@@ -266,7 +256,7 @@ export const EditUnderpayDoesNotSubmit: Story = {
     await userEvent.click(save);
 
     await new Promise((r) => setTimeout(r, 300));
-    expect(getSubmitSpy()).not.toHaveBeenCalled();
+    expect(submitSpy.get()).not.toHaveBeenCalled();
   },
 };
 
@@ -291,5 +281,144 @@ export const FractionalGlobalPromoTotals: Story = {
       ).toBeInTheDocument(),
     );
     expectDueAmount(screen, due);
+  },
+};
+
+/** 20,98 € due: 15,00 € of Store credit, the rest by card. */
+const storeCreditPartPayForm = buildCartForm(fractionalGlobalPromoCart, {
+  global_promotion: { type: "percent", value: 10 },
+  payment_splits: [
+    { method: "giftcard", amount: 15 },
+    { method: "card", amount: 5.98 },
+  ],
+});
+
+export const ReadOnlyCashAndCardShowsChips: Story = {
+  render: () => <DialogHarness form={multiPayForm} editable={false} />,
+  play: async ({ canvasElement }) => {
+    const screen = await waitFor(() => dialogScreen(canvasElement));
+    await waitFor(() =>
+      expect(
+        screen.getByText(/Détails de la Transaction #/),
+      ).toBeInTheDocument(),
+    );
+
+    const chips = await waitFor(() => getPaymentChips(screen));
+    await expect(paymentChipTexts(chips)).toEqual([
+      paymentChipText("Espèces", 10),
+      paymentChipText("Carte bancaire", 5),
+    ]);
+    // The icons are decorative (aria-hidden, no accessible name): only their test id finds them.
+    await expect(
+      within(chips[0]!).getByTestId("PaymentsIcon"),
+    ).toBeInTheDocument();
+    await expect(
+      within(chips[1]!).getByTestId("CreditCardIcon"),
+    ).toBeInTheDocument();
+
+    // No form fields for the Payments.
+    await expect(
+      screen.queryByLabelText(/Mode de paiement/i),
+    ).not.toBeInTheDocument();
+    await expect(screen.queryByLabelText(/Montant/i)).not.toBeInTheDocument();
+
+    // The rest of the panel stays as today, disabled.
+    await expect(screen.getByLabelText(/^Valeur$/i)).toBeDisabled();
+    await expect(screen.getByLabelText(/Code Postal/i)).toBeDisabled();
+    await expect(screen.getByText(/Total payé/)).toBeInTheDocument();
+    await expect(
+      screen.queryByRole("button", { name: /Enregistrer/i }),
+    ).not.toBeInTheDocument();
+  },
+};
+
+export const ReadOnlyStoreCreditShowsAvoirChip: Story = {
+  render: () => (
+    <DialogHarness form={storeCreditPartPayForm} editable={false} />
+  ),
+  play: async ({ canvasElement }) => {
+    const screen = await waitFor(() => dialogScreen(canvasElement));
+    const chips = await waitFor(() => getPaymentChips(screen));
+    await expect(paymentChipTexts(chips)).toEqual([
+      paymentChipText("Avoir", 15),
+      paymentChipText("Carte bancaire", 5.98),
+    ]);
+    await expect(
+      within(chips[0]!).getByTestId("CardGiftcardIcon"),
+    ).toBeInTheDocument();
+    await expect(chips[0]!.firstElementChild).toHaveClass(
+      "MuiChip-colorSecondary",
+    );
+    // The gift-card row's "Avoir: <code> - <balance>" chip is gone.
+    await expect(screen.queryByText(/Avoir:/)).not.toBeInTheDocument();
+  },
+};
+
+export const EditShowsEditablePaymentRows: Story = {
+  render: () => {
+    const onSubmit = fn((data: CartFormOutput) => data).mockName("onSubmit");
+    return <DialogHarness form={multiPayForm} onSubmit={onSubmit} />;
+  },
+  play: async ({ canvasElement }) => {
+    const screen = await waitFor(() => dialogScreen(canvasElement));
+    await waitFor(() =>
+      expect(screen.getByText(/Modifier la Transaction #/)).toBeInTheDocument(),
+    );
+    const amounts = await waitFor(() => {
+      const fields = screen.getAllByLabelText(/Montant/i);
+      expect(fields).toHaveLength(2);
+      return fields;
+    });
+    for (const amount of amounts) {
+      await expect(amount).toBeEnabled();
+    }
+    await expect(
+      screen.queryByRole("list", { name: "Paiements" }),
+    ).not.toBeInTheDocument();
+  },
+};
+
+/** Saved Payments keep their mode; a Payment added in the dialog starts empty, like at the till. */
+export const EditAddedPaymentNeedsMode: Story = {
+  render: () => (
+    <DialogHarness form={multiPayForm} onSubmit={submitSpy.create()} />
+  ),
+  play: async ({ canvasElement }) => {
+    const screen = await waitFor(() => dialogScreen(canvasElement));
+    const row = (position: number) =>
+      within(screen.getByRole("group", { name: `Paiement ${position}` }));
+    const isPressed = (position: number, name: string) =>
+      row(position).getByRole("button", { name }).getAttribute("aria-pressed");
+
+    await waitFor(() => expect(isPressed(1, "Espèces")).toBe("true"));
+    await expect(isPressed(2, "Carte bancaire")).toBe("true");
+
+    await userEvent.click(screen.getByRole("button", { name: "+ paiement" }));
+    for (const name of ["Espèces", "Carte bancaire", "Chèque", "Virement"]) {
+      await expect(isPressed(3, name)).toBe("false");
+    }
+    const amount = row(3).getByLabelText(/Montant/i);
+    await expect(amount).toHaveValue(null);
+    await userEvent.type(amount, "2");
+
+    const save = screen.getByRole("button", { name: /Enregistrer/i });
+    await userEvent.click(save);
+    await waitFor(() =>
+      expect(
+        row(3).getByText("Choisissez le mode de paiement"),
+      ).toBeInTheDocument(),
+    );
+    const onSubmit = submitSpy.get();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await userEvent.click(row(3).getByRole("button", { name: "Chèque" }));
+    await userEvent.click(save);
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    const payload = firstCallArg(onSubmit);
+    expect(buildUpdateTransactionBody(payload, 101).payments).toEqual([
+      { method: "cash", amount: 10, gift_card_code: undefined },
+      { method: "card", amount: 5, gift_card_code: undefined },
+      { method: "check", amount: 2, gift_card_code: undefined },
+    ]);
   },
 };

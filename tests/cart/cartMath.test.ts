@@ -4,7 +4,10 @@ import {
   getCartTotal,
   getCartTotalWithGlobalPromotion,
   getGlobalPromotionDiscount,
+  hasPaymentMissingMethod,
   isPaymentInsufficient,
+  isPaymentMissingMethod,
+  isRecordedPayment,
   roundCurrency,
 } from "../../src/services/cartService";
 
@@ -171,5 +174,43 @@ describe("cart math — sell scenarios", () => {
     // Raw compare can look "underpaid" due to float; gate must use cents.
     expect(userPays < total).toBe(true);
     expect(isPaymentInsufficient(userPays, total)).toBe(false);
+  });
+});
+
+describe("Payment method guard", () => {
+  it("flags a Payment with an amount and no Payment method", () => {
+    expect(isPaymentMissingMethod({ method: null, amount: 5 })).toBe(true);
+    expect(isPaymentMissingMethod({ method: "card", amount: 5 })).toBe(false);
+  });
+
+  it("does not flag a Payment with no amount", () => {
+    expect(isPaymentMissingMethod({ method: null, amount: "" })).toBe(false);
+    expect(isPaymentMissingMethod({ method: null, amount: 0 })).toBe(false);
+  });
+
+  it("tells whether any Payment is missing its Payment method", () => {
+    expect(
+      hasPaymentMissingMethod([
+        { method: "cash", amount: 10 },
+        { method: null, amount: "" },
+      ]),
+    ).toBe(false);
+    expect(
+      hasPaymentMissingMethod([
+        { method: "cash", amount: 10 },
+        { method: null, amount: 2 },
+      ]),
+    ).toBe(true);
+  });
+
+  it("keeps only the Payments the Sale records", () => {
+    const payments = [
+      { method: null, amount: "" as const },
+      { method: "cash" as const, amount: 0 },
+      { method: "card" as const, amount: 5 },
+    ];
+    expect(payments.filter(isRecordedPayment)).toEqual([
+      { method: "card", amount: 5 },
+    ]);
   });
 });

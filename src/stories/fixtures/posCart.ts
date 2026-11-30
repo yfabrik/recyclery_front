@@ -3,6 +3,7 @@ import type { CartFormOutput, CartItem } from "../../services/schema/cart";
 import {
   getCartTotal,
   getCartTotalWithGlobalPromotion,
+  isRecordedPayment,
   roundCurrency,
 } from "../../services/cartService";
 
@@ -66,12 +67,20 @@ export const fractionalGlobalPromoCart: CartItem[] = [
   }),
 ];
 
+type RecordedPaymentMethod = NonNullable<
+  CartFormOutput["payment_splits"][number]["method"]
+>;
+
+/**
+ * A cart form for stories and tests. It never picks a Payment method on its own: pass the
+ * Payments, or `paidWith` for one Payment of that method covering the whole total.
+ */
 export const buildCartForm = (
   cart: CartItem[],
-  options: {
-    global_promotion?: CartFormOutput["global_promotion"];
-    payment_splits?: CartFormOutput["payment_splits"];
-  } = {},
+  options: { global_promotion?: CartFormOutput["global_promotion"] } & (
+    | { payment_splits: CartFormOutput["payment_splits"]; paidWith?: never }
+    | { paidWith: RecordedPaymentMethod; payment_splits?: never }
+  ),
 ): CartFormOutput => {
   const global_promotion = options.global_promotion ?? {
     type: "percent" as const,
@@ -82,12 +91,10 @@ export const buildCartForm = (
   return {
     cart,
     global_promotion,
-    payment_splits: options.payment_splits ?? [
-      {
-        method: "cash",
-        amount: due,
-      },
-    ],
+    payment_splits:
+      options.paidWith !== undefined
+        ? [{ method: options.paidWith, amount: due }]
+        : options.payment_splits,
     customer_postal_code: "",
   };
 };
@@ -103,7 +110,7 @@ export const makeSellTransaction = (
   );
   const due = roundCurrency(total);
   const payments = form.payment_splits
-    .filter((s) => s.amount > 0)
+    .filter(isRecordedPayment)
     .map((split, index) => ({
       id: index + 1,
       method: split.method,
@@ -170,12 +177,14 @@ export const makeSellTransaction = (
 
 export const globalPromo33Form = buildCartForm(globalPromoCart, {
   global_promotion: { type: "percent", value: 33 },
+  paidWith: "cash",
 });
 
 export const fractionalGlobalPromo10Form = buildCartForm(
   fractionalGlobalPromoCart,
   {
     global_promotion: { type: "percent", value: 10 },
+    paidWith: "cash",
   },
 );
 

@@ -1,6 +1,7 @@
 import { type GlobalPromotionInput, amountsEqual, computeTotalAfterPromotion, getCartLinePrice, getCartTotal, getCartTotalWithGlobalPromotion, getGlobalPromotionDiscount, isAmountEqual, isPaymentInsufficient, roundCurrency, sumCashInPayments, sumPromoCategorie } from "@recyclerie/api/domain/cart";
 import { getPaymentMethodLabel as getPaymentMethodLabelFromConstants } from "../constants/paymentMethods";
 import type { TransactionModel } from "../interfaces/Models";
+import type { PaymentSplitValues } from "./schema/cart";
 export { amountsEqual, computeTotalAfterPromotion, getCartLinePrice, getCartTotal, getCartTotalWithGlobalPromotion, getGlobalPromotionDiscount, isAmountEqual, isPaymentInsufficient, roundCurrency, sumCashInPayments, sumPromoCategorie };
 // type CashInTransaction = {
 //   payment_method: string;
@@ -145,6 +146,28 @@ export const getPaymentBalance = (totalPaid: number, cartTotal: number) => {
     remaining: delta < 0 ? -delta : 0,
   };
 };
+
+/** The amount of a Payment: an empty amount ("") counts as 0. */
+export const getEnteredAmount = (payment: PaymentSplitValues) =>
+  Number(payment.amount) || 0;
+
+/** What the Payments add up to, empty amounts counting as 0. */
+export const getTotalPaid = (payments: readonly PaymentSplitValues[]) =>
+  payments.reduce((sum, payment) => sum + getEnteredAmount(payment), 0);
+
+/** A Payment with an amount but no Payment method yet: the Sale cannot be recorded. */
+export const isPaymentMissingMethod = (payment: PaymentSplitValues) =>
+  payment.method == null && getEnteredAmount(payment) > 0;
+
+/** Whether a Payment with an amount still has no Payment method (the till and the edit dialog refuse the Sale). */
+export const hasPaymentMissingMethod = (payments: readonly PaymentSplitValues[]) =>
+  payments.some(isPaymentMissingMethod);
+
+/** A Payment the Sale records: it has a Payment method and an amount. Payments with no amount are dropped. */
+export const isRecordedPayment = <T extends PaymentSplitValues>(
+  payment: T,
+): payment is T & { method: NonNullable<T["method"]>; amount: number } =>
+  payment.method != null && getEnteredAmount(payment) > 0;
 
 /** Whether a cash-session écart is non-zero at cent precision (display / alerts). */
 export const hasSignificantCashDifference = (difference: number) =>
