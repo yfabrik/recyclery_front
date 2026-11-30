@@ -28,6 +28,7 @@ export const openModal = async (canvasElement: HTMLElement, field: HTMLElement) 
     card: (name: RegExp) => queries.getByRole("button", { name }),
     tap: (name: string | RegExp) => userEvent.click(queries.getByRole("button", { name })),
     button: (name: string) => queries.queryByRole("button", { name }),
+    cards: () => [...element.querySelectorAll<HTMLElement>("[aria-pressed]")],
     cardCount: () => element.querySelectorAll("[aria-pressed]").length,
   };
 };

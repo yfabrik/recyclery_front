@@ -1,4 +1,4 @@
-import { ArrowBack, CheckCircle, Close } from "@mui/icons-material";
+import { ArrowBack, CheckCircle, ChevronRight, Close } from "@mui/icons-material";
 import {
   Box,
   ButtonBase,
@@ -8,8 +8,9 @@ import {
   Typography,
 } from "@mui/material";
 import { alpha, type Theme } from "@mui/material/styles";
-import { useId, type ReactNode } from "react";
+import { useId, type ComponentType, type ReactNode } from "react";
 
+import { useTouchLayout, type CardLook } from "../../contexts/TouchLayoutContext";
 import type { CategoryModel } from "../../interfaces/Models";
 import { SelectedIcon } from "../SelectedIcon";
 
@@ -44,6 +45,11 @@ const SubcategoryCount = ({ count }: { count: number }) => (
   </Typography>
 );
 
+const CardIcon = ({ icon, size }: { icon: ReactNode; size: number }) => (
+  <Box sx={{ display: "flex", color: "primary.main", "& svg": { fontSize: size } }}>{icon}</Box>
+);
+
+/** « Cartes »: a vertical card, with the number of Subcategories as a hint. */
 const OptionCard = ({ card }: { card: PickerCard }) => (
   <ButtonBase
     onClick={card.onSelect}
@@ -58,11 +64,7 @@ const OptionCard = ({ card }: { card: PickerCard }) => (
       textAlign: "center",
     }}
   >
-    {card.icon && (
-      <Box sx={{ display: "flex", color: "primary.main", "& svg": { fontSize: 38 } }}>
-        {card.icon}
-      </Box>
-    )}
+    {card.icon && <CardIcon icon={card.icon} size={38} />}
     <Typography fontWeight={600} fontSize="1.1rem" lineHeight={1.2}>
       {card.label}
     </Typography>
@@ -73,19 +75,77 @@ const OptionCard = ({ card }: { card: PickerCard }) => (
   </ButtonBase>
 );
 
-const OptionGrid = ({ cards }: { cards: PickerCard[] }) => (
+/** Stacked, so a selected tile with Subcategories leaves its name as much room as the others. */
+const TileMarks = ({ card: { selected, subcategoryCount } }: { card: PickerCard }) => (
+  // Without a mark the column leaves the flow, so it takes no gap from the name.
   <Box
-    sx={{
-      display: "grid",
-      gap: 2,
-      gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))",
-    }}
+    sx={{ display: "flex", flexDirection: "column", alignItems: "center", "&:empty": { display: "none" } }}
   >
-    {cards.map((card) => (
-      <OptionCard key={card.key} card={card} />
-    ))}
+    {selected && <CheckCircle color="primary" sx={{ fontSize: 20 }} />}
+    {!!subcategoryCount && <ChevronRight color="action" sx={{ fontSize: 20 }} />}
   </Box>
 );
+
+/** « Tuiles »: a horizontal tile, where a chevron stands for the Subcategories. */
+const OptionTile = ({ card }: { card: PickerCard }) => (
+  <ButtonBase
+    onClick={card.onSelect}
+    aria-pressed={card.selected}
+    sx={{
+      ...cardOutline(card),
+      // Rounder corners would run into the check, stacked above the chevron.
+      borderRadius: 2,
+      minHeight: 72,
+      justifyContent: "flex-start",
+      // Tight on the sides, so that the longest word of a name fits on one line.
+      gap: 0.75,
+      pl: 1.25,
+      pr: 0.5,
+      py: 0.5,
+      textAlign: "left",
+    }}
+  >
+    {card.icon && <CardIcon icon={card.icon} size={28} />}
+    {/* A name wraps between words: only a word wider than the tile is cut. */}
+    <Typography
+      fontWeight={600}
+      lineHeight={1.2}
+      sx={{ flex: 1, minWidth: 0, overflowWrap: "break-word" }}
+    >
+      {card.label}
+    </Typography>
+    <TileMarks card={card} />
+  </ButtonBase>
+);
+
+/** How each look draws one card, and spaces the cards out. */
+const CARD_LOOKS = {
+  cards: { Option: OptionCard, minColumnWidth: 150, gap: 2 },
+  // At least 180px; 200 keeps words such as « Matériauthèque » whole at the kiosk width.
+  tiles: { Option: OptionTile, minColumnWidth: 200, gap: 1.5 },
+} as const satisfies Record<
+  CardLook,
+  { Option: ComponentType<{ card: PickerCard }>; minColumnWidth: number; gap: number }
+>;
+
+const OptionGrid = ({ cards }: { cards: PickerCard[] }) => {
+  const { cardLook } = useTouchLayout();
+  const { Option, minColumnWidth, gap } = CARD_LOOKS[cardLook];
+
+  return (
+    <Box
+      sx={{
+        display: "grid",
+        gap,
+        gridTemplateColumns: `repeat(auto-fill, minmax(${minColumnWidth}px, 1fr))`,
+      }}
+    >
+      {cards.map((card) => (
+        <Option key={card.key} card={card} />
+      ))}
+    </Box>
+  );
+};
 
 /** The same icon as in the dropdown entries, with the same fallback. */
 const categoryIcon = ({ icon }: CategoryModel) => <SelectedIcon iconName={icon || "Category"} />;
