@@ -8,7 +8,7 @@ import {
   Typography,
 } from "@mui/material";
 import { alpha, type Theme } from "@mui/material/styles";
-import { useId, type ComponentType, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ComponentType, type ReactNode, type RefObject } from "react";
 
 import { useTouchLayout, type CardLook } from "../../contexts/TouchLayoutContext";
 import type { CategoryModel } from "../../interfaces/Models";
@@ -128,12 +128,50 @@ const CARD_LOOKS = {
   { Option: ComponentType<{ card: PickerCard }>; minColumnWidth: number; gap: number }
 >;
 
-const OptionGrid = ({ cards }: { cards: PickerCard[] }) => {
+/** Whether the latest input was a key press, rather than a tap or a click. */
+const useLastInputWasKey = () => {
+  const lastInputWasKey = useRef(false);
+
+  useEffect(() => {
+    const onKey = () => (lastInputWasKey.current = true);
+    const onPointer = () => (lastInputWasKey.current = false);
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("pointerdown", onPointer, true);
+    return () => {
+      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("pointerdown", onPointer, true);
+    };
+  }, []);
+
+  return lastInputWasKey;
+};
+
+const OptionGrid = ({
+  cards,
+  lastInputWasKey,
+}: {
+  cards: PickerCard[];
+  lastInputWasKey: RefObject<boolean>;
+}) => {
   const { cardLook } = useTouchLayout();
   const { Option, minColumnWidth, gap } = CARD_LOOKS[cardLook];
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  // The grid is redrawn at each step, which takes the focused button away. From the keyboard, the
+  // current card takes over (else the first one), so that Tab carries on from there. Not after a
+  // tap: the browser may still draw a focus ring around a card focused by code.
+  useEffect(() => {
+    if (!lastInputWasKey.current) return;
+    const grid = gridRef.current;
+    const card =
+      grid?.querySelector<HTMLElement>('[aria-pressed="true"]') ??
+      grid?.querySelector<HTMLElement>("[aria-pressed]");
+    card?.focus();
+  }, [lastInputWasKey]);
 
   return (
     <Box
+      ref={gridRef}
       sx={{
         display: "grid",
         gap,
@@ -280,6 +318,8 @@ interface CategoryPickerDialogProps {
   emptyCategory?: CategoryCardsOptions["emptyCategory"];
   /** Absent where there is no Subcategory to pick: picking a Category then closes the modal. */
   subcategoryStep?: SubcategoryStep;
+  /** Once the modal has faded out, and the focus has been sent back to where it was. */
+  onExited?: () => void;
 }
 
 /** What one step of the modal shows: its header, and its cards. */
@@ -289,7 +329,10 @@ interface StepView {
   cards: PickerCard[];
 }
 
-type StepViewProps = Omit<CategoryPickerDialogProps, "open" | "step" | "subcategoryStep">;
+type StepViewProps = Omit<
+  CategoryPickerDialogProps,
+  "open" | "step" | "subcategoryStep" | "onExited"
+>;
 
 const categoryStepView = (
   {
@@ -340,9 +383,11 @@ export const CategoryPickerDialog = ({
   open,
   step,
   subcategoryStep,
+  onExited,
   ...props
 }: CategoryPickerDialogProps) => {
   const titleId = useId();
+  const lastInputWasKey = useLastInputWasKey();
   const { title, onBack, cards } =
     step === "subcategory" && subcategoryStep
       ? subcategoryStepView(props, subcategoryStep)
@@ -355,11 +400,15 @@ export const CategoryPickerDialog = ({
       fullWidth
       maxWidth="xl"
       aria-labelledby={titleId}
-      slotProps={{ paper: { sx: { borderRadius: 4 } } }}
+      slotProps={{
+        // MUI focuses the modal itself on opening, and the browser may ring it, even after a tap.
+        paper: { sx: { borderRadius: 4, outline: 0 } },
+        transition: { onExited },
+      }}
     >
       <PickerHeader titleId={titleId} title={title} onBack={onBack} onClose={props.onClose} />
       <DialogContent sx={{ p: 3 }}>
-        <OptionGrid key={step} cards={cards} />
+        <OptionGrid key={step} cards={cards} lastInputWasKey={lastInputWasKey} />
       </DialogContent>
     </Dialog>
   );

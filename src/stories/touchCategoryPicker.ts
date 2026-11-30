@@ -16,21 +16,29 @@ export const subcategoryField = (canvasElement: HTMLElement) =>
 
 const body = (canvasElement: HTMLElement) => within(canvasElement.ownerDocument.body);
 
-/** Taps a field and returns the modal it opens, with the queries the stories need. */
-export const openModal = async (canvasElement: HTMLElement, field: HTMLElement) => {
-  await userEvent.click(field);
-  const element = await body(canvasElement).findByRole("dialog", { name: /^Catégorie/ });
+/** The queries the stories need on an open modal. */
+const modalQueries = (element: HTMLElement) => {
   const queries = within(element);
 
   return {
     element,
     title: () => queries.getByRole("heading"),
-    card: (name: RegExp) => queries.getByRole("button", { name }),
+    card: (name: string | RegExp) => queries.getByRole("button", { name }),
     tap: (name: string | RegExp) => userEvent.click(queries.getByRole("button", { name })),
     button: (name: string) => queries.queryByRole("button", { name }),
     cards: () => [...element.querySelectorAll<HTMLElement>("[aria-pressed]")],
     cardCount: () => element.querySelectorAll("[aria-pressed]").length,
   };
+};
+
+/** The modal, once a tap or a key press has opened it. */
+export const findModal = async (canvasElement: HTMLElement) =>
+  modalQueries(await body(canvasElement).findByRole("dialog", { name: /^Catégorie/ }));
+
+/** Taps a field and returns the modal it opens. */
+export const openModal = async (canvasElement: HTMLElement, field: HTMLElement) => {
+  await userEvent.click(field);
+  return findModal(canvasElement);
 };
 
 /** Waits out the fade: until then the page behind the modal stays hidden from role queries. */

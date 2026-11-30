@@ -779,6 +779,7 @@ const useCategoryPickerState = () => {
   });
 
   const openAt = (step: CategoryPickerStep) => setView({ open: true, step });
+  const openerRef = useRef<Element | null>(null);
 
   return {
     ...view,
@@ -787,7 +788,39 @@ const useCategoryPickerState = () => {
     close: () => setView((previous) => ({ ...previous, open: false })),
     /** What tapping a field does in touch mode; undefined keeps the classic dropdown. */
     touchOpen: (step: CategoryPickerStep) =>
-      isTouchLayout ? () => openAt(step) : undefined,
+      isTouchLayout
+        ? () => {
+            // The tapped field has taken the focus by now.
+            openerRef.current = document.activeElement;
+            openAt(step);
+          }
+        : undefined,
+    /** Whether that field is gone, which leaves the closing modal nowhere to send the focus back. */
+    hasLostOpener: () => openerRef.current?.isConnected === false,
+  };
+};
+
+const fieldIn = (cell: HTMLElement | null) =>
+  cell?.querySelector<HTMLElement>('[role="combobox"]');
+
+/** The picker of the two fields side by side, with the Grid cells that hold them. */
+const useFieldPairPicker = () => {
+  const picker = useCategoryPickerState();
+  const categoryCellRef = useRef<HTMLDivElement>(null);
+  const subcategoryCellRef = useRef<HTMLDivElement>(null);
+
+  return {
+    picker,
+    categoryCellRef,
+    subcategoryCellRef,
+    /**
+     * Only the Sous-catégorie field can leave under the modal: a new Category redraws it, or hides
+     * it for good. The focus then goes to the one on screen, else to the Catégorie field.
+     */
+    refocusLostOpener: () => {
+      if (!picker.hasLostOpener()) return;
+      (fieldIn(subcategoryCellRef.current) ?? fieldIn(categoryCellRef.current))?.focus();
+    },
   };
 };
 
@@ -826,7 +859,7 @@ type CategoryPickerBindingProps<
   TTransformedValues,
 > = Pick<
   ComponentProps<typeof CategoryPickerDialog>,
-  "categories" | "filterCategories" | "emptyCategory" | "subcategoryStep"
+  "categories" | "filterCategories" | "emptyCategory" | "subcategoryStep" | "onExited"
 > & {
   control: ControllerProps<TFieldValues, TCategoryName, TTransformedValues>["control"];
   categoryFieldName: TCategoryName;
@@ -1200,11 +1233,11 @@ export const FormCategorySubcategoryFields = <
   filterCategories?: (cat: CategoryModel) => boolean;
   categoryExtra?: FormControlOwnProps;
 }) => {
-  const picker = useCategoryPickerState();
+  const { picker, categoryCellRef, subcategoryCellRef, refocusLostOpener } = useFieldPairPicker();
 
   return (
     <>
-      <Grid size={gridSize}>
+      <Grid size={gridSize} ref={categoryCellRef}>
         <CategorySelectField
           onTouchOpen={picker.touchOpen("category")}
           control={control}
@@ -1217,7 +1250,7 @@ export const FormCategorySubcategoryFields = <
           extra={categoryExtra}
         />
       </Grid>
-      <Grid size={gridSize}>
+      <Grid size={gridSize} ref={subcategoryCellRef}>
         <SubcategorySelectField
           control={control}
           categories={categories}
@@ -1243,6 +1276,7 @@ export const FormCategorySubcategoryFields = <
           subcategoryOptional={subcategoryOptional}
           emptyOptionLabel={emptyOptionLabel}
           picker={picker}
+          onExited={refocusLostOpener}
         />
       )}
     </>

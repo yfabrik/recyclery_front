@@ -6,6 +6,7 @@ import { useTouchLayout } from "../../contexts/TouchLayoutContext";
 import { mockCategories } from "../../stories/fixtures";
 import {
   expectModalClosed,
+  findModal,
   openModal,
   selectField,
   subcategoryField,
@@ -146,9 +147,15 @@ export const TouchCategoryThenSubcategory: Story = {
     await expect(modal.card(/^Mobilier/)).toHaveAccessibleName("Mobilier 1 sous-catégorie");
     await expect(modal.card(/^Livres/)).toHaveAccessibleName("Livres");
 
+    // After a tap, no card takes the focus: the browser could draw a ring around it.
+    const expectNoFocusedCard = () =>
+      expect(modal.cards()).not.toContain(canvasElement.ownerDocument.activeElement);
+    await expectNoFocusedCard();
+
     await modal.tap(/^Vêtements/);
     await expect(modal.title()).toHaveTextContent("Catégorie › Vêtements");
     await expect(selectField(canvasElement)).toHaveTextContent("Vêtements");
+    await expectNoFocusedCard();
 
     await modal.tap("Femme");
     await expectModalClosed(canvasElement);
@@ -264,6 +271,82 @@ export const TouchSubcategorySelectAlone: Story = {
 
     await expectModalClosed(canvasElement);
     await expect(subcategoryField(canvasElement)).toHaveTextContent("Femme");
+  },
+};
+
+/** Each step takes the focus, on the current value if it has one: Tab carries on from there. */
+export const TouchKeyboardFocus: Story = {
+  globals: { touchLayout: "on" },
+  render: () => <CompoundFieldsDemo />,
+  play: async ({ canvasElement }) => {
+    selectField(canvasElement).focus();
+    await userEvent.keyboard("{Enter}");
+    const modal = await findModal(canvasElement);
+    const expectFocusOn = (name: string | RegExp) =>
+      waitFor(() => expect(modal.card(name)).toHaveFocus());
+
+    await expectFocusOn(/^Vêtements/);
+    await userEvent.keyboard("{Enter}");
+    await expectFocusOn("Homme");
+
+    await userEvent.tab();
+    await expect(modal.card("Femme")).toHaveFocus();
+
+    const back = modal.card("Retour aux catégories");
+    back.focus();
+    await userEvent.keyboard("{Enter}");
+    await expectFocusOn(/^Vêtements/);
+
+    // Past Livres, to Mobilier.
+    await userEvent.tab();
+    await userEvent.tab();
+    await userEvent.keyboard("{Enter}");
+    await expectFocusOn("Tables");
+    modal.card("Retour aux catégories").focus();
+    await userEvent.keyboard("{Enter}");
+    // Not the first card of the grid: the current value.
+    await expectFocusOn(/^Mobilier/);
+  },
+};
+
+/** The compound fields in touch mode, filled in: Vêtements, then Femme. */
+const TOUCH_ON_WOMEN = {
+  globals: { touchLayout: "on" },
+  render: () => <CompoundFieldsDemo defaultValues={{ category_id: 1, subcategory_id: 12 }} />,
+} satisfies Story;
+
+/** Opens the modal from the Sous-catégorie field, and goes back to the Categories. */
+const backToCategoriesFromSubcategory = async (canvasElement: HTMLElement) => {
+  const modal = await openModal(canvasElement, subcategoryField(canvasElement));
+  await modal.tap("Retour aux catégories");
+  return modal;
+};
+
+/** A new Category redraws the Sous-catégorie field: the one now on screen gets the focus back. */
+export const TouchFocusWhenTheOpenerIsRedrawn: Story = {
+  ...TOUCH_ON_WOMEN,
+  play: async ({ canvasElement }) => {
+    const modal = await backToCategoriesFromSubcategory(canvasElement);
+    await modal.tap(/^Mobilier/);
+    await modal.tap("Fermer");
+    await expectModalClosed(canvasElement);
+
+    await waitFor(() => expect(subcategoryField(canvasElement)).toHaveFocus());
+  },
+};
+
+/** The Sous-catégorie field leaves with a Category that has none: the Category field takes over. */
+export const TouchFocusWhenTheOpenerLeaves: Story = {
+  ...TOUCH_ON_WOMEN,
+  play: async ({ canvasElement }) => {
+    const modal = await backToCategoriesFromSubcategory(canvasElement);
+    await modal.tap("Livres");
+    await expectModalClosed(canvasElement);
+
+    await expect(
+      within(canvasElement).queryByRole("combobox", { name: /^Sous-catégorie/ }),
+    ).not.toBeInTheDocument();
+    await waitFor(() => expect(selectField(canvasElement)).toHaveFocus());
   },
 };
 
