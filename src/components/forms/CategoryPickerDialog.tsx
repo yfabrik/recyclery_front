@@ -163,7 +163,7 @@ interface CategoryCardsOptions {
   selectedId: unknown;
   /** The empty Category, only where it is a real choice (« Toutes » in a filter bar). */
   emptyCategory?: { value: number | string; label: string };
-  onPick: (id: number | string, hasSubcategories: boolean) => void;
+  onPick: (id: number | string, picked: { selected: boolean; hasSubcategories: boolean }) => void;
 }
 
 const toCategoryCards = ({
@@ -172,45 +172,61 @@ const toCategoryCards = ({
   emptyCategory,
   onPick,
 }: CategoryCardsOptions) => {
-  const cards: PickerCard[] = categories.map((category) => ({
-    key: category.id,
-    label: category.name,
-    icon: categoryIcon(category),
-    subcategoryCount: category.subcategories?.length,
-    selected: category.id == selectedId,
-    onSelect: () => onPick(category.id, !!category.subcategories?.length),
-  }));
+  const cards: PickerCard[] = categories.map((category) => {
+    const selected = category.id == selectedId;
+    return {
+      key: category.id,
+      label: category.name,
+      icon: categoryIcon(category),
+      subcategoryCount: category.subcategories?.length,
+      selected,
+      onSelect: () =>
+        onPick(category.id, { selected, hasSubcategories: !!category.subcategories?.length }),
+    };
+  });
   if (!emptyCategory) return cards;
 
+  const emptySelected = (selectedId ?? "") === emptyCategory.value;
   const empty: PickerCard = {
     key: "empty",
     label: emptyCategory.label,
     dashed: true,
-    selected: (selectedId ?? "") === emptyCategory.value,
-    onSelect: () => onPick(emptyCategory.value, false),
+    selected: emptySelected,
+    onSelect: () =>
+      onPick(emptyCategory.value, { selected: emptySelected, hasSubcategories: false }),
   };
   return [empty, ...cards];
 };
 
 const toSubcategoryCards = (
   subcategories: CategoryModel[],
-  { selectedId, emptyLabel, onPick }: SubcategoryStep,
+  {
+    selectedId,
+    emptyLabel,
+    onPick,
+  }: Pick<SubcategoryStep, "selectedId" | "emptyLabel"> & {
+    onPick: (id: number | "", picked: { selected: boolean }) => void;
+  },
 ) => {
-  const cards: PickerCard[] = subcategories.map((subcategory) => ({
-    key: subcategory.id,
-    label: subcategory.name,
-    icon: categoryIcon(subcategory),
-    selected: subcategory.id == selectedId,
-    onSelect: () => onPick(subcategory.id),
-  }));
+  const cards: PickerCard[] = subcategories.map((subcategory) => {
+    const selected = subcategory.id == selectedId;
+    return {
+      key: subcategory.id,
+      label: subcategory.name,
+      icon: categoryIcon(subcategory),
+      selected,
+      onSelect: () => onPick(subcategory.id, { selected }),
+    };
+  });
   if (emptyLabel === undefined) return cards;
 
+  const emptySelected = !selectedId;
   const empty: PickerCard = {
     key: "empty",
     label: emptyLabel,
     dashed: true,
-    selected: !selectedId,
-    onSelect: () => onPick(""),
+    selected: emptySelected,
+    onSelect: () => onPick("", { selected: emptySelected }),
   };
   return [empty, ...cards];
 };
@@ -292,8 +308,9 @@ const categoryStepView = (
     categories: categories.filter(filterCategories),
     selectedId: categoryId,
     emptyCategory,
-    onPick: (id, hasSubcategories) => {
-      onPickCategory(id);
+    onPick: (id, { selected, hasSubcategories }) => {
+      // Like the dropdown: only a new value is written, so the form does not see a change.
+      if (!selected) onPickCategory(id);
       if (hasSubcategoryStep && hasSubcategories) onStepChange("subcategory");
       else onClose();
     },
@@ -310,8 +327,8 @@ const subcategoryStepView = (
     onBack: () => onStepChange("category"),
     cards: toSubcategoryCards(category?.subcategories ?? [], {
       ...subcategoryStep,
-      onPick: (id) => {
-        subcategoryStep.onPick(id);
+      onPick: (id, { selected }) => {
+        if (!selected) subcategoryStep.onPick(id);
         onClose();
       },
     }),
