@@ -5,11 +5,13 @@ import { useForm } from "react-hook-form";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { AuthProvider } from "../contexts/AuthContext";
-import { TouchLayoutProvider, type CardLook } from "../contexts/TouchLayoutContext";
+import type { OptionLook } from "../constants/optionLooks";
+import { TouchLayoutProvider } from "../contexts/TouchLayoutContext";
 import type { AuthUserModel } from "../interfaces/Models";
 import { installFakeServer, ok, restoreAxios } from "../stories/fakeAxios";
 import { mockCategories } from "../stories/fixtures/categories";
 import { expectModalClosed, openModal, selectField } from "../stories/touchCategoryPicker";
+import { VIEWPORT_OPTIONS } from "../stories/viewports";
 import { FormCategorySelect } from "./forms/FormBase";
 import Navbar from "./Navbar";
 
@@ -50,7 +52,7 @@ function FilterBarDemo() {
       name="category_id"
       label="Catégorie"
       categories={mockCategories}
-      emptyOption={{ value: "", label: "Toutes les catégories", isChoice: true }}
+      emptyOption={{ value: "", label: "Toutes les catégories", showInTouchModal: true }}
     />
   );
 }
@@ -76,10 +78,11 @@ function DeviceDemo() {
   );
 }
 
-const CLOTHES_CARD_NAMES = {
+/** The accessible name of the Vêtements option in each look. */
+const CLOTHES_NAMES = {
   cards: "Vêtements 2 sous-catégories",
   tiles: "Vêtements",
-} as const satisfies Record<CardLook, string>;
+} as const satisfies Record<OptionLook, string>;
 
 const navbar = (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement);
@@ -88,9 +91,9 @@ const navbar = (canvasElement: HTMLElement) => {
     press,
     lookButton: () => canvas.queryByRole("button", { name: /^Afficher en/ }),
     /** Opens the filter's category modal: only a vertical card names its Subcategory count. */
-    expectModalLook: async (look: CardLook) => {
+    expectModalLook: async (look: OptionLook) => {
       const modal = await openModal(canvasElement, selectField(canvasElement));
-      await expect(modal.card(/^Vêtements/)).toHaveAccessibleName(CLOTHES_CARD_NAMES[look]);
+      await expect(modal.option(/^Vêtements/)).toHaveAccessibleName(CLOTHES_NAMES[look]);
       await modal.tap("Fermer");
       await expectModalClosed(canvasElement);
     },
@@ -113,11 +116,7 @@ const meta = {
   component: Navbar,
   parameters: {
     layout: "fullscreen",
-    viewport: {
-      options: {
-        kiosk: { name: "Kiosque 1280×800", styles: { width: "1280px", height: "800px" } },
-      },
-    },
+    viewport: { options: VIEWPORT_OPTIONS },
     docs: {
       description: {
         component:
@@ -134,7 +133,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const CardLookButton: Story = {
+export const LookButton: Story = {
   play: async ({ canvasElement }) => {
     const { press, lookButton, expectTooltip, expectModalLook } = navbar(canvasElement);
 
@@ -160,7 +159,7 @@ export const CardLookButton: Story = {
   },
 };
 
-export const CardLookSurvivesReload: Story = {
+export const LookSurvivesReload: Story = {
   play: async ({ canvasElement }) => {
     const { press, lookButton, expectModalLook } = navbar(canvasElement);
     const reload = () => press("Recharger la page");

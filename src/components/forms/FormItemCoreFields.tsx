@@ -9,6 +9,7 @@ import type {
   UseFormSetValue,
 } from "react-hook-form";
 import type { CategoryModel } from "../../interfaces/Models";
+import type { EmptyCategoryOption } from "./CategoryPickerDialog";
 import { FormCategorySubcategoryFields, FormInput } from "./FormBase";
 
 export interface ItemCoreFormValues {
@@ -37,7 +38,7 @@ type FormItemCoreFieldsProps<
   descriptionRows?: number;
   descriptionPlaceholder?: string;
   categoryLabel?: string;
-  categoryEmptyOption?: { value: string | number; label: string };
+  categoryEmptyOption?: EmptyCategoryOption;
 };
 
 export const FormItemCoreFields = <

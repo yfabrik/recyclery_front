@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useForm } from "react-hook-form";
 import { expect, waitFor, within } from "storybook/test";
 
-import type { CardLook } from "../../contexts/TouchLayoutContext";
+import type { OptionLook } from "../../constants/optionLooks";
 import type { CategoryModel } from "../../interfaces/Models";
 import { realCategoryTree } from "../../stories/fixtures/realCategoryTree";
 import {
@@ -12,17 +12,13 @@ import {
   selectField,
   subcategoryField,
 } from "../../stories/touchCategoryPicker";
+import { VIEWPORT_OPTIONS, VIEWPORTS } from "../../stories/viewports";
 import { CategoryPickerDialog } from "./CategoryPickerDialog";
 import { FormCategorySelect, FormCategorySubcategoryFields } from "./FormBase";
 
-const VIEWPORTS = {
-  kiosk: { name: "Kiosque 1280×800", width: 1280, height: 800 },
-  tabletPortrait: { name: "Tablette portrait 768×1024", width: 768, height: 1024 },
-} as const;
-
 /**
  * Every shape the modal takes in the app: a filter bar, with its extra « Toutes les catégories »
- * card, and form fields where the Subcategory is optional, with its extra « Aucune » card.
+ * option, and form fields where the Subcategory is optional, with its extra « Aucune » one.
  */
 function PickerDemo({ categories }: { categories: CategoryModel[] }) {
   const form = useForm<{ filter_id: number | ""; category_id: number | ""; subcategory_id: number | "" }>({
@@ -36,7 +32,7 @@ function PickerDemo({ categories }: { categories: CategoryModel[] }) {
           name="filter_id"
           label="Filtre"
           categories={categories}
-          emptyOption={{ value: "", label: "Toutes les catégories", isChoice: true }}
+          emptyOption={{ value: "", label: "Toutes les catégories", showInTouchModal: true }}
         />
       </Grid>
       <FormCategorySubcategoryFields
@@ -61,24 +57,24 @@ const splitsAWord = (text: Element) => {
   });
 };
 
-/** The boxes of what a card shows: each line of its texts, and each of its icons. */
-const contentBoxes = (card: HTMLElement) => [
-  ...[...card.querySelectorAll("p")].flatMap((text) => {
+/** The boxes of what an option shows: each line of its texts, and each of its icons. */
+const contentBoxes = (option: HTMLElement) => [
+  ...[...option.querySelectorAll("p")].flatMap((text) => {
     const range = text.ownerDocument.createRange();
     range.selectNodeContents(text);
     return [...range.getClientRects()];
   }),
-  ...[...card.querySelectorAll("svg")].map((icon) => icon.getBoundingClientRect()),
+  ...[...option.querySelectorAll("svg")].map((icon) => icon.getBoundingClientRect()),
 ];
 
-/** Whether something in a card reaches into one of its rounded corners, past the inner curve. */
-const runsIntoACorner = (card: HTMLElement) => {
-  const style = getComputedStyle(card);
+/** Whether something in an option reaches into one of its rounded corners, past the inner curve. */
+const runsIntoACorner = (option: HTMLElement) => {
+  const style = getComputedStyle(option);
   const radius = Number.parseFloat(style.borderTopLeftRadius);
   const curve = radius - Number.parseFloat(style.borderTopWidth);
-  const outer = card.getBoundingClientRect();
-  return contentBoxes(card).some((box) => {
-    // How far the box stays from each side of the card.
+  const outer = option.getBoundingClientRect();
+  return contentBoxes(option).some((box) => {
+    // How far the box stays from each side of the option.
     const sides = [box.left - outer.left, outer.right - box.right];
     const ends = [box.top - outer.top, outer.bottom - box.bottom];
     return sides.some((x) =>
@@ -87,7 +83,7 @@ const runsIntoACorner = (card: HTMLElement) => {
   });
 };
 
-/** What does not fit in the modal. Empty lists and no scrolling: every card is on screen at once. */
+/** What does not fit in the modal. Empty lists and no scrolling: every option is on screen at once. */
 const measureModal = (modal: HTMLElement) => {
   const view = modal.ownerDocument.defaultView;
   const content = modal.querySelector(".MuiDialogContent-root");
@@ -103,9 +99,9 @@ const measureModal = (modal: HTMLElement) => {
   });
 
   const box = content.getBoundingClientRect();
-  const cards = [...modal.querySelectorAll<HTMLElement>("[aria-pressed]")];
-  const offScreen = cards.filter((card) => {
-    const rect = card.getBoundingClientRect();
+  const options = [...modal.querySelectorAll<HTMLElement>("[aria-pressed]")];
+  const offScreen = options.filter((option) => {
+    const rect = option.getBoundingClientRect();
     return (
       rect.top < Math.max(box.top, 0) ||
       rect.bottom > Math.min(box.bottom, view.innerHeight) ||
@@ -114,19 +110,21 @@ const measureModal = (modal: HTMLElement) => {
     );
   });
 
-  // A word wider than its card spills out of it without any scrollbar.
-  const spilling = cards.filter((card) =>
-    [...card.querySelectorAll("p")].some((text) => text.scrollWidth > text.clientWidth),
+  // A word wider than its button spills out of it without any scrollbar.
+  const spilling = options.filter((option) =>
+    [...option.querySelectorAll("p")].some((text) => text.scrollWidth > text.clientWidth),
   );
 
-  const split = cards.filter((card) => [...card.querySelectorAll("p")].some(splitsAWord));
+  const split = options.filter((option) =>
+    [...option.querySelectorAll("p")].some(splitsAWord),
+  );
 
-  const cornered = cards.filter(runsIntoACorner);
+  const cornered = options.filter(runsIntoACorner);
 
   const names = (elements: Element[]) => elements.map((element) => element.textContent);
   return {
     content,
-    cards,
+    options,
     scrolling,
     offScreen: names(offScreen),
     spilling: names(spilling),
@@ -163,9 +161,9 @@ const WITH_SUBCATEGORIES = realCategoryTree.flatMap(({ name, subcategories }) =>
 const SUBCATEGORY_HINTS = {
   cards: { counts: WITH_SUBCATEGORIES.length, chevrons: 0 },
   tiles: { counts: 0, chevrons: WITH_SUBCATEGORIES.length },
-} as const satisfies Record<CardLook, { counts: number; chevrons: number }>;
+} as const satisfies Record<OptionLook, { counts: number; chevrons: number }>;
 
-const expectLook = async (modal: HTMLElement, look: CardLook) => {
+const expectLook = async (modal: HTMLElement, look: OptionLook) => {
   const queries = within(modal);
   await expect({
     counts: queries.queryAllByText(/sous-catégories?$/).length,
@@ -173,24 +171,24 @@ const expectLook = async (modal: HTMLElement, look: CardLook) => {
   }).toEqual(SUBCATEGORY_HINTS[look]);
 };
 
-/** Opens the filter's cards, then the form's, then every Subcategory step, measuring each. */
-const expectEveryStepToFit = async (canvasElement: HTMLElement, look: CardLook) => {
+/** Opens the filter's modal, then the form's, then every Subcategory step, measuring each. */
+const expectEveryStepToFit = async (canvasElement: HTMLElement, look: OptionLook) => {
   const filter = await openModal(canvasElement, selectField(canvasElement, /^Filtre/));
-  await expect(filter.cardCount()).toBe(17);
+  await expect(filter.optionCount()).toBe(17);
   await expectLook(filter.element, look);
   await expectAllOnScreen(filter.element);
   await filter.tap("Fermer");
   await expectModalClosed(canvasElement);
 
   const modal = await openModal(canvasElement, selectField(canvasElement));
-  await expect(modal.cardCount()).toBe(16);
+  await expect(modal.optionCount()).toBe(16);
   await expectLook(modal.element, look);
   await expectAllOnScreen(modal.element);
 
   for (const { name, subcategories } of WITH_SUBCATEGORIES) {
     // A vertical card is named « Vêtements 8 sous-catégories », a tile « Vêtements ».
     await modal.tap(new RegExp(`^${name}( \\d|$)`));
-    await expect(modal.cardCount()).toBe(subcategories.length + 1);
+    await expect(modal.optionCount()).toBe(subcategories.length + 1);
     await expectAllOnScreen(modal.element);
     await modal.tap("Retour aux catégories");
   }
@@ -201,18 +199,11 @@ const meta = {
   component: CategoryPickerDialog,
   parameters: {
     layout: "padded",
-    viewport: {
-      options: Object.fromEntries(
-        Object.entries(VIEWPORTS).map(([key, { name, width, height }]) => [
-          key,
-          { name, styles: { width: `${width}px`, height: `${height}px` } },
-        ]),
-      ),
-    },
+    viewport: { options: VIEWPORT_OPTIONS },
     docs: {
       description: {
         component:
-          "Touch mode card modal behind the Catégorie and Sous-catégorie fields, shown here with the real 16-Category tree. It has two looks, « Cartes » and « Tuiles ». With either, it must not scroll at the kiosk size nor in tablet portrait.",
+          "Touch mode modal behind the Catégorie and Sous-catégorie fields, shown here with the real 16-Category tree. It has two looks, « Cartes » and « Tuiles ». With either, it must not scroll at the kiosk size nor in tablet portrait.",
       },
     },
   },
@@ -232,26 +223,26 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The marks a card carries beside its category icon. */
-const marks = (card: HTMLElement) => [
-  ...(within(card).queryByTestId("CheckCircleIcon") ? ["check"] : []),
-  ...(within(card).queryByTestId("ChevronRightIcon") ? ["chevron"] : []),
+/** The marks an option carries beside its category icon. */
+const marks = (option: HTMLElement) => [
+  ...(within(option).queryByTestId("CheckCircleIcon") ? ["check"] : []),
+  ...(within(option).queryByTestId("ChevronRightIcon") ? ["chevron"] : []),
 ];
 
-/** The category icon and the name of a card. */
-const cardParts = (card: HTMLElement) => {
-  const icon = card.querySelector("svg");
-  const name = card.querySelector("p");
-  if (!icon || !name) throw new Error(`not a card with an icon and a name: ${card.textContent}`);
+/** The category icon and the name of an option. */
+const optionParts = (option: HTMLElement) => {
+  const icon = option.querySelector("svg");
+  const name = option.querySelector("p");
+  if (!icon || !name) throw new Error(`no icon and name in: ${option.textContent}`);
   return { icon: icon.getBoundingClientRect(), name: name.getBoundingClientRect() };
 };
 
-/** Opens the form's Category cards at the kiosk size, to look at the Vêtements one. */
+/** Opens the form's Category step at the kiosk size, to look at the Vêtements option. */
 const openAtClothes = async (canvasElement: HTMLElement) => {
   await expectViewport(canvasElement, VIEWPORTS.kiosk);
   const modal = await openModal(canvasElement, selectField(canvasElement));
-  const clothes = modal.card(/^Vêtements/);
-  return { modal, clothes, parts: cardParts(clothes) };
+  const clothes = modal.option(/^Vêtements/);
+  return { modal, clothes, parts: optionParts(clothes) };
 };
 
 /** Picks Femme under the open Vêtements, then reopens its step, where Femme is the current value. */
@@ -262,13 +253,13 @@ const pickWomenAndReopen = async (
   await modal.tap("Femme");
   await expectModalClosed(canvasElement);
   const reopened = await openModal(canvasElement, subcategoryField(canvasElement));
-  await expect(marks(reopened.card(/^Femme/))).toEqual(["check"]);
+  await expect(marks(reopened.option(/^Femme/))).toEqual(["check"]);
   return reopened;
 };
 
 /** « Cartes », the default look. The story leaves the modal open. */
 export const CartesLook: Story = {
-  globals: { touchLayout: "on", cardLook: "cards", viewport: { value: "kiosk" } },
+  globals: { touchLayout: "on", optionLook: "cards", viewport: { value: "kiosk" } },
   play: async ({ canvasElement }) => {
     const { modal, clothes, parts } = await openAtClothes(canvasElement);
 
@@ -276,7 +267,7 @@ export const CartesLook: Story = {
     await expect(clothes).toHaveAccessibleName("Vêtements 8 sous-catégories");
     const { icon, name } = parts;
     await expect(icon.bottom).toBeLessThanOrEqual(name.top);
-    const boxes = modal.cards().map((card) => card.getBoundingClientRect());
+    const boxes = modal.options().map((card) => card.getBoundingClientRect());
     const lowest = Math.min(...boxes.map((box) => box.height));
     await expect(lowest).toBeGreaterThanOrEqual(108);
     await expect(lowest).toBeLessThan(120);
@@ -287,14 +278,14 @@ export const CartesLook: Story = {
     const reopened = await pickWomenAndReopen(canvasElement, modal);
     await expectAllOnScreen(reopened.element);
     await reopened.tap("Retour aux catégories");
-    await expect(marks(reopened.card(/^Vêtements/))).toEqual(["check"]);
+    await expect(marks(reopened.option(/^Vêtements/))).toEqual(["check"]);
     await expectAllOnScreen(reopened.element);
   },
 };
 
 /** « Tuiles ». The story leaves the modal open. */
 export const TuilesLook: Story = {
-  globals: { touchLayout: "on", cardLook: "tiles", viewport: { value: "kiosk" } },
+  globals: { touchLayout: "on", optionLook: "tiles", viewport: { value: "kiosk" } },
   play: async ({ canvasElement }) => {
     const { modal, clothes, parts } = await openAtClothes(canvasElement);
 
@@ -305,29 +296,31 @@ export const TuilesLook: Story = {
     await expect(icon.top).toBeLessThan(name.bottom);
     await expect(icon.bottom).toBeGreaterThan(name.top);
     await expect(measureModal(modal.element).split).toEqual([]);
-    for (const card of modal.cards()) {
-      await expect(card.getBoundingClientRect().height).toBe(72);
-      await expect(card.getBoundingClientRect().width).toBeGreaterThanOrEqual(180);
+    for (const tile of modal.options()) {
+      await expect(tile.getBoundingClientRect().height).toBe(72);
+      await expect(tile.getBoundingClientRect().width).toBeGreaterThanOrEqual(180);
     }
 
     // A chevron only on the Categories that have Subcategories.
     await expect(marks(clothes)).toEqual(["chevron"]);
-    await expect(marks(modal.card(/^Chaussures/))).toEqual([]);
+    await expect(marks(modal.option(/^Chaussures/))).toEqual([]);
 
     // Subcategory tiles carry no chevron, and long names wrap.
     await modal.tap("Vêtements");
-    await expect(marks(modal.card(/^Femme/))).toEqual([]);
-    const long = modal.card(/^Haut \(pull/);
-    await expect(cardParts(long).name.height).toBeGreaterThan(cardParts(modal.card(/^Femme/)).name.height);
+    await expect(marks(modal.option(/^Femme/))).toEqual([]);
+    const long = modal.option(/^Haut \(pull/);
+    await expect(optionParts(long).name.height).toBeGreaterThan(
+      optionParts(modal.option(/^Femme/)).name.height,
+    );
     await expect(long.getBoundingClientRect().height).toBeGreaterThanOrEqual(72);
 
     // The current values are checked.
     const reopened = await pickWomenAndReopen(canvasElement, modal);
-    await expect(marks(reopened.card(/^Enfant/))).toEqual([]);
+    await expect(marks(reopened.option(/^Enfant/))).toEqual([]);
     await expect(measureModal(reopened.element).cornered).toEqual([]);
     await reopened.tap("Retour aux catégories");
-    await expect(marks(reopened.card(/^Vêtements/))).toEqual(["check", "chevron"]);
-    await expect(marks(reopened.card(/^Mobilier/))).toEqual(["chevron"]);
+    await expect(marks(reopened.option(/^Vêtements/))).toEqual(["check", "chevron"]);
+    await expect(marks(reopened.option(/^Mobilier/))).toEqual(["chevron"]);
     await expect(measureModal(reopened.element).cornered).toEqual([]);
   },
 };
@@ -349,7 +342,7 @@ export const RealTreeTabletPortrait: Story = {
 };
 
 export const RealTreeKioskTuiles: Story = {
-  globals: { touchLayout: "on", cardLook: "tiles", viewport: { value: "kiosk" } },
+  globals: { touchLayout: "on", optionLook: "tiles", viewport: { value: "kiosk" } },
   play: async ({ canvasElement }) => {
     await expectViewport(canvasElement, VIEWPORTS.kiosk);
     await expectEveryStepToFit(canvasElement, "tiles");
@@ -357,14 +350,14 @@ export const RealTreeKioskTuiles: Story = {
 };
 
 export const RealTreeTabletPortraitTuiles: Story = {
-  globals: { touchLayout: "on", cardLook: "tiles", viewport: { value: "tabletPortrait" } },
+  globals: { touchLayout: "on", optionLook: "tiles", viewport: { value: "tabletPortrait" } },
   play: async ({ canvasElement }) => {
     await expectViewport(canvasElement, VIEWPORTS.tabletPortrait);
     await expectEveryStepToFit(canvasElement, "tiles");
   },
 };
 
-/** Past what fits, the modal scrolls: every card stays reachable. */
+/** Past what fits, the modal scrolls: every option stays reachable. */
 export const OutgrownTreeScrolls: Story = {
   globals: { touchLayout: "on", viewport: { value: "kiosk" } },
   args: {
@@ -379,15 +372,15 @@ export const OutgrownTreeScrolls: Story = {
   play: async ({ canvasElement }) => {
     await expectViewport(canvasElement, VIEWPORTS.kiosk);
     const modal = await openModal(canvasElement, selectField(canvasElement));
-    const { content, cards, scrolling, offScreen } = measureModal(modal.element);
-    await expect(cards).toHaveLength(48);
+    const { content, options, scrolling, offScreen } = measureModal(modal.element);
+    await expect(options).toHaveLength(48);
     await expect(scrolling).toEqual([content]);
     await expect(offScreen).not.toEqual([]);
 
-    const last = cards[cards.length - 1];
+    const last = options[options.length - 1];
     last.scrollIntoView({ block: "nearest" });
     await waitFor(() =>
-      // 1px of leeway: scroll offsets are rounded, card positions are not.
+      // 1px of leeway: scroll offsets are rounded, positions are not.
       expect(last.getBoundingClientRect().bottom).toBeLessThan(
         content.getBoundingClientRect().bottom + 1,
       ),

@@ -66,7 +66,12 @@ import { useTouchLayout } from "../../contexts/TouchLayoutContext";
 import type { CategoryModel } from "../../interfaces/Models";
 import { MuiIconSelect, type MuiIconSelectProps } from "../MuiIconSelect";
 import { SelectedIcon } from "../SelectedIcon";
-import { CategoryPickerDialog, type CategoryPickerStep } from "./CategoryPickerDialog";
+import {
+  CategoryPickerDialog,
+  type CategoryPickerStep,
+  type CategorySelection,
+  type EmptyCategoryOption,
+} from "./CategoryPickerDialog";
 import { parseHtmlNumberInput } from "./parseHtmlNumberInput";
 export interface BaseFormProps< TFieldValues extends FieldValues = FieldValues,TTransformedValues = TFieldValues> {
   formId: string;
@@ -892,6 +897,13 @@ const CategoryPicker = <
   );
 };
 
+/** What an empty Sous-catégorie reads, in its field and in the touch modal. */
+const NO_SUBCATEGORY_LABEL = "Aucune";
+
+/** The modal offers the empty Subcategory only where it is a valid answer. */
+const modalEmptyLabel = (subcategoryOptional = false, label = NO_SUBCATEGORY_LABEL) =>
+  subcategoryOptional ? label : undefined;
+
 /** The same modal with its Subcategory step, writing both fields. */
 const CategorySubcategoryPicker = <
   TFieldValues extends FieldValues,
@@ -900,16 +912,15 @@ const CategorySubcategoryPicker = <
   TTransformedValues,
 >({
   subcategoryFieldName,
-  subcategoryOptional,
-  emptyOptionLabel = "Aucune",
+  emptyLabel,
   ...props
 }: Omit<
   CategoryPickerBindingProps<TFieldValues, TCategoryName, TTransformedValues>,
   "subcategoryStep"
 > & {
   subcategoryFieldName: TSubcategoryName;
-  subcategoryOptional?: boolean;
-  emptyOptionLabel?: string;
+  /** Set only where an empty Subcategory is valid: the modal then offers it. */
+  emptyLabel: string | undefined;
 }) => {
   const { field } = useController({ control: props.control, name: subcategoryFieldName });
 
@@ -918,7 +929,7 @@ const CategorySubcategoryPicker = <
       {...props}
       subcategoryStep={{
         selectedId: field.value,
-        emptyLabel: subcategoryOptional ? emptyOptionLabel : undefined,
+        emptyLabel,
         onPick: field.onChange,
       }}
     />
@@ -932,18 +943,13 @@ type CategorySelectProps<
 > = FormControlProps<TFieldValues, TName, TTransformedValues> & {
   categories: CategoryModel[];
   showIcons?: boolean;
-  emptyOption?: {
-    value: string | number;
-    label: string;
-    /**
-     * Choosing nothing is a real choice (« Toutes » in a filter bar), not a placeholder: the touch
-     * modal then offers it as a card. The dropdown always lists it.
-     */
-    isChoice?: boolean;
-  };
+  emptyOption?: EmptyCategoryOption;
   filterCategories?: (cat: CategoryModel) => boolean;
   extra?: FormControlOwnProps;
 };
+
+const forTouchModal = (emptyOption: EmptyCategoryOption | undefined) =>
+  emptyOption?.showInTouchModal ? emptyOption : undefined;
 
 const CategorySelectField = <
   TFieldValues extends FieldValues,
@@ -1011,7 +1017,7 @@ export const FormCategorySelect = <
           categoryFieldName={name}
           categories={props.categories}
           filterCategories={props.filterCategories}
-          emptyCategory={props.emptyOption?.isChoice ? props.emptyOption : undefined}
+          emptyCategory={forTouchModal(props.emptyOption)}
           picker={picker}
         />
       )}
@@ -1032,62 +1038,85 @@ type SubcategorySelectProps<
   emptyOptionLabel?: string;
 };
 
-const isEmptyOrListed = (subcategoryId: unknown, subcategories: CategoryModel[]) =>
+const isEmptyOrListed = (subcategoryId: CategorySelection, subcategories: CategoryModel[]) =>
   subcategoryId === "" ||
   subcategoryId == null ||
   subcategories.some((cat) => String(cat.id) === String(subcategoryId));
 
-/** Empties the Subcategory when the Category changes, or when it is not one of the Category's. */
-const useSubcategoryResets = <
-  TFieldValues extends FieldValues,
-  TSubcategoryName extends FieldPath<TFieldValues>,
->({
-  categoryId,
-  subcategoryId,
-  subcats,
-  setValue,
-  resetOnCategoryChange,
-  resetInvalidSelection,
-  subcategoryFieldName,
-}: {
-  categoryId: unknown;
-  subcategoryId: unknown;
-  subcats: CategoryModel[];
-  setValue: UseFormSetValue<TFieldValues> | undefined;
-  resetOnCategoryChange: boolean;
-  resetInvalidSelection: boolean;
-  subcategoryFieldName: TSubcategoryName;
-}) => {
-  const prevCategoryRef = useRef<unknown>(undefined);
+/** Calls `reset` when the Category changes. Without `reset`, does nothing. */
+const useResetOnCategoryChange = <TCategoryId,>(
+  categoryId: TCategoryId,
+  reset: (() => void) | undefined,
+) => {
+  const prevCategoryRef = useRef<TCategoryId | undefined>(undefined);
 
   useEffect(() => {
-    if (!setValue || !resetOnCategoryChange) return;
+    if (!reset) return;
     if (
       prevCategoryRef.current !== undefined &&
       prevCategoryRef.current !== categoryId
     ) {
-      setValue(
-        subcategoryFieldName,
-        "" as FieldPathValue<TFieldValues, TSubcategoryName>,
-      );
+      reset();
     }
     prevCategoryRef.current = categoryId;
-  }, [
-    categoryId,
-    setValue,
-    resetOnCategoryChange,
-    subcategoryFieldName,
-  ]);
+  }, [categoryId, reset]);
+};
 
+/** Calls `reset` when the Subcategory is not one of the Category's. Without `reset`, does nothing. */
+const useResetInvalidSelection = (isValid: boolean, reset: (() => void) | undefined) => {
   useEffect(() => {
-    if (!setValue || !resetInvalidSelection) return;
-    if (!isEmptyOrListed(subcategoryId, subcats)) {
-      setValue(
-        subcategoryFieldName,
-        "" as FieldPathValue<TFieldValues, TSubcategoryName>,
-      );
-    }
-  }, [subcategoryId, subcats, setValue, resetInvalidSelection, subcategoryFieldName]);
+    if (!isValid) reset?.();
+  }, [isValid, reset]);
+};
+
+/**
+ * The Subcategories of the form's current Category, and whether the Subcategory field holds one of
+ * them or nothing. Empties that field as `resets` asks, which takes `setValue`.
+ */
+const useSubcategoryChoices = <
+  TFieldValues extends FieldValues,
+  TCategoryName extends FieldPath<TFieldValues>,
+  TSubcategoryName extends FieldPath<TFieldValues>,
+  TTransformedValues,
+>({
+  control,
+  categories,
+  categoryFieldName,
+  subcategoryFieldName,
+  setValue,
+  resets,
+}: Pick<
+  CategoryFieldProps<TFieldValues, TCategoryName, TSubcategoryName, TTransformedValues>,
+  "control" | "categories" | "setValue"
+> & {
+  categoryFieldName: TCategoryName;
+  subcategoryFieldName: TSubcategoryName;
+  resets: { onCategoryChange: boolean; onInvalidSelection: boolean };
+}) => {
+  const categoryId = useWatch({ control, name: categoryFieldName });
+  const subcategoryId = useWatch({ control, name: subcategoryFieldName });
+  const subcats = useMemo(
+    () => categories.find((c) => c.id == categoryId)?.subcategories ?? [],
+    [categories, categoryId],
+  );
+  const hasValidSubcategory = isEmptyOrListed(subcategoryId, subcats);
+  const clearSubcategory = useMemo(
+    () =>
+      setValue &&
+      (() =>
+        setValue(
+          subcategoryFieldName,
+          "" as FieldPathValue<TFieldValues, TSubcategoryName>,
+        )),
+    [setValue, subcategoryFieldName],
+  );
+  useResetOnCategoryChange(categoryId, resets.onCategoryChange ? clearSubcategory : undefined);
+  useResetInvalidSelection(
+    hasValidSubcategory,
+    resets.onInvalidSelection ? clearSubcategory : undefined,
+  );
+
+  return { subcats, hasValidSubcategory };
 };
 
 const SubcategorySelectField = <
@@ -1098,14 +1127,14 @@ const SubcategorySelectField = <
 >({
   control,
   categories,
-  categoryFieldName = "category_id" as TCategoryName,
-  subcategoryFieldName = "subcategory_id" as TSubcategoryName,
+  categoryFieldName,
+  subcategoryFieldName,
   label = "Sous-catégorie",
   showIcons = true,
   hideWhenEmpty = true,
   resetOnCategoryChange = true,
   resetInvalidSelection = true,
-  emptyOptionLabel = "Aucune",
+  emptyOptionLabel = NO_SUBCATEGORY_LABEL,
   setValue,
   onTouchOpen,
 }: SubcategorySelectProps<
@@ -1114,24 +1143,21 @@ const SubcategorySelectField = <
   TSubcategoryName,
   TTransformedValues
 > & {
+  categoryFieldName: TCategoryName;
+  subcategoryFieldName: TSubcategoryName;
   onTouchOpen?: () => void;
 }) => {
-  const categoryId = useWatch({ control, name: categoryFieldName });
-  const subcategoryId = useWatch({ control, name: subcategoryFieldName });
-  const subcats = useMemo(
-    () => categories.find((c) => c.id == categoryId)?.subcategories ?? [],
-    [categories, categoryId],
-  );
-  useSubcategoryResets({
-    categoryId,
-    subcategoryId,
-    subcats,
-    setValue,
-    resetOnCategoryChange,
-    resetInvalidSelection,
+  const { subcats, hasValidSubcategory } = useSubcategoryChoices({
+    control,
+    categories,
+    categoryFieldName,
     subcategoryFieldName,
+    setValue,
+    resets: {
+      onCategoryChange: resetOnCategoryChange,
+      onInvalidSelection: resetInvalidSelection,
+    },
   });
-  const hasValidSubcategory = isEmptyOrListed(subcategoryId, subcats);
 
   if (hideWhenEmpty && (subcats.length === 0 || !hasValidSubcategory)) {
     return null;
@@ -1186,8 +1212,7 @@ export const FormSubcategorySelect = <
           categories={props.categories}
           categoryFieldName={categoryFieldName}
           subcategoryFieldName={subcategoryFieldName}
-          subcategoryOptional={props.subcategoryOptional}
-          emptyOptionLabel={props.emptyOptionLabel}
+          emptyLabel={modalEmptyLabel(props.subcategoryOptional, props.emptyOptionLabel)}
           picker={picker}
         />
       )}
@@ -1213,7 +1238,7 @@ export const FormCategorySubcategoryFields = <
   hideWhenEmpty = true,
   resetOnCategoryChange = true,
   resetInvalidSelection = true,
-  emptyOptionLabel = "Aucune",
+  emptyOptionLabel = NO_SUBCATEGORY_LABEL,
   categoryEmptyOption,
   filterCategories,
   categoryExtra,
@@ -1229,7 +1254,7 @@ export const FormCategorySubcategoryFields = <
   resetOnCategoryChange?: boolean;
   resetInvalidSelection?: boolean;
   emptyOptionLabel?: string;
-  categoryEmptyOption?: { value: string | number; label: string };
+  categoryEmptyOption?: EmptyCategoryOption;
   filterCategories?: (cat: CategoryModel) => boolean;
   categoryExtra?: FormControlOwnProps;
 }) => {
@@ -1271,10 +1296,10 @@ export const FormCategorySubcategoryFields = <
           control={control}
           categories={categories}
           filterCategories={filterCategories}
+          emptyCategory={forTouchModal(categoryEmptyOption)}
           categoryFieldName={categoryFieldName}
           subcategoryFieldName={subcategoryFieldName}
-          subcategoryOptional={subcategoryOptional}
-          emptyOptionLabel={emptyOptionLabel}
+          emptyLabel={modalEmptyLabel(subcategoryOptional, emptyOptionLabel)}
           picker={picker}
           onExited={refocusLostOpener}
         />

@@ -93,7 +93,7 @@ export const LabelFiltersForm = ({ defaultValues, onChange, categories }: Filter
                             name="category_id"
                             label="Catégorie"
                             categories={categories}
-                            emptyOption={{ value: "", label: "Toutes", isChoice: true }}
+                            emptyOption={{ value: "", label: "Toutes", showInTouchModal: true }}
                             filterCategories={(cat) => !cat.parent_id}
                         />
                     </Grid>

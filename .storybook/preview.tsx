@@ -8,10 +8,11 @@ import 'dayjs/locale/fr'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import {
-  TouchLayoutProvider,
-  useTouchLayout,
-  type CardLook,
-} from '../src/contexts/TouchLayoutContext'
+  DEFAULT_OPTION_LOOK,
+  OPTION_LOOK_NAMES,
+  toOptionLook,
+} from '../src/constants/optionLooks'
+import { TouchLayoutProvider, useTouchLayout } from '../src/contexts/TouchLayoutContext'
 import { getTheme } from '../src/theme'
 
 /** Same theme switch as the app: the touch theme while touch mode is on. */
@@ -36,8 +37,8 @@ const preview: Preview = {
       test: 'todo'
     }
   },
-  // Toolbar switches for touch mode and the touch pickers' card look. A story pins them with
-  // `globals: { touchLayout: 'on' }` / `globals: { cardLook: 'tiles' }`.
+  // Toolbar switches for touch mode and the touch pickers' look. A story pins them with
+  // `globals: { touchLayout: 'on' }` / `globals: { optionLook: 'tiles' }`.
   globalTypes: {
     touchLayout: {
       description: 'Mode tactile',
@@ -51,32 +52,29 @@ const preview: Preview = {
         dynamicTitle: true,
       },
     },
-    cardLook: {
+    optionLook: {
       description: 'Look des cartes en mode tactile',
       toolbar: {
         title: 'Cartes',
         icon: 'component',
-        items: [
-          { value: 'cards', title: 'Cartes' },
-          { value: 'tiles', title: 'Tuiles' },
-        ],
+        items: Object.entries(OPTION_LOOK_NAMES).map(([value, title]) => ({ value, title })),
         dynamicTitle: true,
       },
     },
   },
   initialGlobals: {
     touchLayout: 'off',
-    cardLook: 'cards',
+    optionLook: DEFAULT_OPTION_LOOK,
   },
   decorators: [
     (Story, context) => {
       const isTouchLayout = context.globals.touchLayout === 'on'
-      const cardLook: CardLook = context.globals.cardLook === 'tiles' ? 'tiles' : 'cards'
+      const optionLook = toOptionLook(context.globals.optionLook)
       return (
         <TouchLayoutProvider
-          key={`${isTouchLayout}-${cardLook}`}
+          key={`${isTouchLayout}-${optionLook}`}
           initialTouchLayout={isTouchLayout}
-          initialCardLook={cardLook}
+          initialOptionLook={optionLook}
         >
           <MemoryRouter>
             <TouchThemed>

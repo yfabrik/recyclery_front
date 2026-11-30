@@ -7,17 +7,20 @@ import {
   type ReactNode,
 } from "react";
 
-const STORAGE_KEY = "touchLayout";
-const CARD_LOOK_STORAGE_KEY = "touchCardLook";
+import {
+  NEXT_OPTION_LOOK,
+  toOptionLook,
+  type OptionLook,
+} from "../constants/optionLooks";
 
-/** How the touch pickers draw their options: vertical cards or horizontal tiles. */
-export type CardLook = "cards" | "tiles";
+const STORAGE_KEY = "touchLayout";
+const OPTION_LOOK_STORAGE_KEY = "touchCardLook";
 
 interface TouchLayoutContextValue {
   isTouchLayout: boolean;
   toggleTouchLayout: () => void;
-  cardLook: CardLook;
-  toggleCardLook: () => void;
+  optionLook: OptionLook;
+  toggleOptionLook: () => void;
 }
 
 const TouchLayoutContext = createContext<TouchLayoutContextValue | null>(null);
@@ -40,25 +43,24 @@ function writeStorage(key: string, value: string) {
 
 const readStoredTouchLayout = () => readStorage(STORAGE_KEY) === "true";
 
-const readStoredCardLook = (): CardLook =>
-  readStorage(CARD_LOOK_STORAGE_KEY) === "tiles" ? "tiles" : "cards";
+const readStoredOptionLook = () => toOptionLook(readStorage(OPTION_LOOK_STORAGE_KEY));
 
 export function TouchLayoutProvider({
   children,
   initialTouchLayout,
-  initialCardLook,
+  initialOptionLook,
 }: {
   children: ReactNode;
   /** Overrides the value saved on the device (Storybook). */
   initialTouchLayout?: boolean;
   /** Overrides the value saved on the device (Storybook). */
-  initialCardLook?: CardLook;
+  initialOptionLook?: OptionLook;
 }) {
   const [isTouchLayout, setIsTouchLayout] = useState(
     () => initialTouchLayout ?? readStoredTouchLayout(),
   );
-  const [cardLook, setCardLook] = useState(
-    () => initialCardLook ?? readStoredCardLook(),
+  const [optionLook, setOptionLook] = useState(
+    () => initialOptionLook ?? readStoredOptionLook(),
   );
 
   const toggleTouchLayout = useCallback(() => {
@@ -69,17 +71,17 @@ export function TouchLayoutProvider({
     });
   }, []);
 
-  const toggleCardLook = useCallback(() => {
-    setCardLook((prev) => {
-      const next = prev === "cards" ? "tiles" : "cards";
-      writeStorage(CARD_LOOK_STORAGE_KEY, next);
+  const toggleOptionLook = useCallback(() => {
+    setOptionLook((prev) => {
+      const next = NEXT_OPTION_LOOK[prev];
+      writeStorage(OPTION_LOOK_STORAGE_KEY, next);
       return next;
     });
   }, []);
 
   const value = useMemo(
-    () => ({ isTouchLayout, toggleTouchLayout, cardLook, toggleCardLook }),
-    [isTouchLayout, toggleTouchLayout, cardLook, toggleCardLook],
+    () => ({ isTouchLayout, toggleTouchLayout, optionLook, toggleOptionLook }),
+    [isTouchLayout, toggleTouchLayout, optionLook, toggleOptionLook],
   );
 
   return (

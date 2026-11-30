@@ -94,14 +94,14 @@ export const TouchWholeCategory: Story = {
   args: { defaultValues: { category_id: 1, subcategory_id: 12 } },
   play: async ({ canvasElement }) => {
     const modal = await openModal(canvasElement, subcategoryField(canvasElement));
-    await expect(modal.card(/^Aucune$/)).toHaveStyle({ borderStyle: "dashed" });
-    await expect(modal.card(/^Aucune$/)).toHaveAttribute("aria-pressed", "false");
+    await expect(modal.option(/^Aucune$/)).toHaveStyle({ borderStyle: "dashed" });
+    await expect(modal.option(/^Aucune$/)).toHaveAttribute("aria-pressed", "false");
 
     await modal.tap("Aucune");
     await expectModalClosed(canvasElement);
     await expect(subcategoryField(canvasElement)).toHaveTextContent("Aucune");
 
     const reopened = await openModal(canvasElement, subcategoryField(canvasElement));
-    await expect(reopened.card(/^Aucune$/)).toHaveAttribute("aria-pressed", "true");
+    await expect(reopened.option(/^Aucune$/)).toHaveAttribute("aria-pressed", "true");
   },
 };

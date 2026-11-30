@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box, Button, Dialog, DialogContent, Grid, Paper } from "@mui/material";
+import type { ComponentProps } from "react";
 import { useForm } from "react-hook-form";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { useTouchLayout } from "../../contexts/TouchLayoutContext";
@@ -59,8 +60,10 @@ function SubcategorySelectDemo() {
 
 function CompoundFieldsDemo({
   defaultValues = { category_id: "", subcategory_id: "" },
+  categoryEmptyOption,
 }: {
   defaultValues?: FormValues;
+  categoryEmptyOption?: ComponentProps<typeof FormCategorySelect>["emptyOption"];
 }) {
   const form = useForm<FormValues>({ defaultValues });
   return (
@@ -70,6 +73,7 @@ function CompoundFieldsDemo({
           control={form.control}
           setValue={form.setValue}
           categories={mockCategories}
+          categoryEmptyOption={categoryEmptyOption}
         />
       </Grid>
     </Box>
@@ -114,7 +118,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Isolated FormBase category/subcategory selects. Use FormCategorySubcategoryFields in full forms for the two-column layout. In touch mode both fields open a modal of cards instead of the dropdown menu.",
+          "Isolated FormBase category/subcategory selects. Use FormCategorySubcategoryFields in full forms for the two-column layout. In touch mode both fields open a modal of big buttons instead of the dropdown menu.",
       },
     },
   },
@@ -143,24 +147,36 @@ export const TouchCategoryThenSubcategory: Story = {
     const modal = await openModal(canvasElement, selectField(canvasElement));
     await waitFor(() => expect(modal.title()).toBeVisible());
     await expect(modal.title()).toHaveTextContent(/^Catégorie$/);
-    await expect(modal.card(/^Vêtements/)).toHaveAccessibleName("Vêtements 2 sous-catégories");
-    await expect(modal.card(/^Mobilier/)).toHaveAccessibleName("Mobilier 1 sous-catégorie");
-    await expect(modal.card(/^Livres/)).toHaveAccessibleName("Livres");
+    await expect(modal.option(/^Vêtements/)).toHaveAccessibleName("Vêtements 2 sous-catégories");
+    await expect(modal.option(/^Mobilier/)).toHaveAccessibleName("Mobilier 1 sous-catégorie");
+    await expect(modal.option(/^Livres/)).toHaveAccessibleName("Livres");
 
-    // After a tap, no card takes the focus: the browser could draw a ring around it.
-    const expectNoFocusedCard = () =>
-      expect(modal.cards()).not.toContain(canvasElement.ownerDocument.activeElement);
-    await expectNoFocusedCard();
+    // After a tap, no option takes the focus: the browser could draw a ring around it.
+    const expectNoFocusedOption = () =>
+      expect(modal.options()).not.toContain(canvasElement.ownerDocument.activeElement);
+    await expectNoFocusedOption();
 
     await modal.tap(/^Vêtements/);
     await expect(modal.title()).toHaveTextContent("Catégorie › Vêtements");
     await expect(selectField(canvasElement)).toHaveTextContent("Vêtements");
-    await expectNoFocusedCard();
+    await expectNoFocusedOption();
 
     await modal.tap("Femme");
     await expectModalClosed(canvasElement);
     await expect(selectField(canvasElement)).toHaveTextContent("Vêtements");
     await expect(subcategoryField(canvasElement)).toHaveTextContent("Femme");
+  },
+};
+
+/** The combined fields offer the empty Category too, where it is a real choice. */
+export const TouchEmptyCategoryOfTheCombinedFields: Story = {
+  globals: { touchLayout: "on" },
+  render: () => (
+    <CompoundFieldsDemo categoryEmptyOption={{ value: "", label: "Toutes", showInTouchModal: true }} />
+  ),
+  play: async ({ canvasElement }) => {
+    const modal = await openModal(canvasElement, selectField(canvasElement));
+    await expect(modal.option(/^Toutes$/)).toHaveAttribute("aria-pressed", "true");
   },
 };
 
@@ -183,18 +199,18 @@ export const TouchSubcategoryAndBack: Story = {
     const modal = await openModal(canvasElement, subcategoryField(canvasElement));
 
     await expect(modal.title()).toHaveTextContent("Catégorie › Vêtements");
-    await expect(modal.card(/^Femme/)).toHaveAttribute("aria-pressed", "true");
-    await expect(modal.card(/^Homme/)).toHaveAttribute("aria-pressed", "false");
+    await expect(modal.option(/^Femme/)).toHaveAttribute("aria-pressed", "true");
+    await expect(modal.option(/^Homme/)).toHaveAttribute("aria-pressed", "false");
 
     await modal.tap("Retour aux catégories");
     await expect(modal.title()).toHaveTextContent(/^Catégorie$/);
-    await expect(modal.card(/^Vêtements/)).toHaveAttribute("aria-pressed", "true");
-    await expect(modal.card(/^Mobilier/)).toHaveAttribute("aria-pressed", "false");
+    await expect(modal.option(/^Vêtements/)).toHaveAttribute("aria-pressed", "true");
+    await expect(modal.option(/^Mobilier/)).toHaveAttribute("aria-pressed", "false");
     await expect(modal.button("Retour aux catégories")).not.toBeInTheDocument();
 
     // The same Category again: the Subcategory is kept, and still marked.
     await modal.tap(/^Vêtements/);
-    await expect(modal.card(/^Femme/)).toHaveAttribute("aria-pressed", "true");
+    await expect(modal.option(/^Femme/)).toHaveAttribute("aria-pressed", "true");
     await expect(subcategoryField(canvasElement)).toHaveTextContent("Femme");
 
     // Another Category: written at once, and the Subcategory is cleared.
@@ -203,7 +219,7 @@ export const TouchSubcategoryAndBack: Story = {
     await expect(modal.title()).toHaveTextContent("Catégorie › Mobilier");
     await expect(selectField(canvasElement)).toHaveTextContent("Mobilier");
     await expect(subcategoryField(canvasElement)).toHaveTextContent("Aucune");
-    await expect(modal.card(/^Tables/)).toHaveAttribute("aria-pressed", "false");
+    await expect(modal.option(/^Tables/)).toHaveAttribute("aria-pressed", "false");
   },
 };
 
@@ -219,12 +235,10 @@ export const TouchCloseAtSubcategoryStep: Story = {
     await expect(selectField(canvasElement)).toHaveTextContent("Vêtements");
     await expect(subcategoryField(canvasElement)).toHaveTextContent("Aucune");
 
-    // A tap beside the modal, on the dimmed page around it.
+    // A tap beside the modal.
     const reopened = await openModal(canvasElement, selectField(canvasElement));
     await reopened.tap(/^Mobilier/);
-    const aroundTheModal = reopened.element.parentElement;
-    if (!aroundTheModal) throw new Error("the modal has no surrounding container");
-    await userEvent.click(aroundTheModal);
+    await reopened.tapAround();
     await expectModalClosed(canvasElement);
     await expect(selectField(canvasElement)).toHaveTextContent("Mobilier");
     await expect(subcategoryField(canvasElement)).toHaveTextContent("Aucune");
@@ -283,16 +297,16 @@ export const TouchKeyboardFocus: Story = {
     await userEvent.keyboard("{Enter}");
     const modal = await findModal(canvasElement);
     const expectFocusOn = (name: string | RegExp) =>
-      waitFor(() => expect(modal.card(name)).toHaveFocus());
+      waitFor(() => expect(modal.option(name)).toHaveFocus());
 
     await expectFocusOn(/^Vêtements/);
     await userEvent.keyboard("{Enter}");
     await expectFocusOn("Homme");
 
     await userEvent.tab();
-    await expect(modal.card("Femme")).toHaveFocus();
+    await expect(modal.option("Femme")).toHaveFocus();
 
-    const back = modal.card("Retour aux catégories");
+    const back = modal.option("Retour aux catégories");
     back.focus();
     await userEvent.keyboard("{Enter}");
     await expectFocusOn(/^Vêtements/);
@@ -302,9 +316,9 @@ export const TouchKeyboardFocus: Story = {
     await userEvent.tab();
     await userEvent.keyboard("{Enter}");
     await expectFocusOn("Tables");
-    modal.card("Retour aux catégories").focus();
+    modal.option("Retour aux catégories").focus();
     await userEvent.keyboard("{Enter}");
-    // Not the first card of the grid: the current value.
+    // Not the first one of the grid: the current value.
     await expectFocusOn(/^Mobilier/);
   },
 };
@@ -350,7 +364,7 @@ export const TouchFocusWhenTheOpenerLeaves: Story = {
   },
 };
 
-/** Most of these forms live in a dialog: the card modal stacks on it, and closes alone. */
+/** Most of these forms live in a dialog: the modal stacks on it, and closes alone. */
 export const TouchInsideAFormDialog: Story = {
   globals: { touchLayout: "on" },
   render: () => (
@@ -366,9 +380,7 @@ export const TouchInsideAFormDialog: Story = {
 
     const modal = await openModal(form, selectField(form));
     await modal.tap(/^Vêtements/);
-    const aroundTheModal = modal.element.parentElement;
-    if (!aroundTheModal) throw new Error("the modal has no surrounding container");
-    await userEvent.click(aroundTheModal);
+    await modal.tapAround();
 
     await expectModalClosed(form);
     await expect(page.getByRole("dialog", { name: "Formulaire" })).toBeVisible();

@@ -10,18 +10,36 @@ import {
 import { alpha, type Theme } from "@mui/material/styles";
 import { useEffect, useId, useRef, type ComponentType, type ReactNode, type RefObject } from "react";
 
-import { useTouchLayout, type CardLook } from "../../contexts/TouchLayoutContext";
+import type { OptionLook } from "../../constants/optionLooks";
+import { useTouchLayout } from "../../contexts/TouchLayoutContext";
 import type { CategoryModel } from "../../interfaces/Models";
 import { SelectedIcon } from "../SelectedIcon";
 
 export type CategoryPickerStep = "category" | "subcategory";
 
-interface PickerCard {
+/** What a Catégorie or Sous-catégorie field holds: the id of an option, or "" for the empty value. */
+export type CategoryValue = CategoryModel["id"] | "";
+
+/** The current value of such a field. One that was never filled may hold nothing at all. */
+export type CategorySelection = CategoryValue | null | undefined;
+
+/** The entry for the empty Category, listed ahead of the Categories. */
+export interface EmptyCategoryOption {
+  value: CategoryValue;
+  label: string;
+  /**
+   * Choosing nothing is a real choice here (« Toutes » in a filter bar), not a placeholder: the
+   * touch modal then offers it too. The dropdown always lists it.
+   */
+  showInTouchModal?: boolean;
+}
+
+interface PickerOption {
   key: string | number;
   label: string;
   icon?: ReactNode;
   subcategoryCount?: number;
-  /** A dashed card stands for the empty value, where choosing nothing is a real choice. */
+  /** A dashed outline stands for the empty value, where choosing nothing is a real choice. */
   dashed?: boolean;
   selected: boolean;
   onSelect: () => void;
@@ -30,7 +48,7 @@ interface PickerCard {
 const selectedBackground = (theme: Theme) => alpha(theme.palette.primary.main, 0.1);
 
 /** The current value is marked; a dashed outline stands for the empty value. */
-const cardOutline = ({ selected, dashed = false }: PickerCard) => ({
+const optionOutline = ({ selected, dashed = false }: PickerOption) => ({
   // A multiple of the theme's radius, 12px in touch mode: rounder corners would run into the
   // check and into the Subcategory count.
   borderRadius: 2,
@@ -47,17 +65,17 @@ const SubcategoryCount = ({ count }: { count: number }) => (
   </Typography>
 );
 
-const CardIcon = ({ icon, size }: { icon: ReactNode; size: number }) => (
+const OptionIcon = ({ icon, size }: { icon: ReactNode; size: number }) => (
   <Box sx={{ display: "flex", color: "primary.main", "& svg": { fontSize: size } }}>{icon}</Box>
 );
 
 /** « Cartes »: a vertical card, with the number of Subcategories as a hint. */
-const OptionCard = ({ card }: { card: PickerCard }) => (
+const OptionCard = ({ option }: { option: PickerOption }) => (
   <ButtonBase
-    onClick={card.onSelect}
-    aria-pressed={card.selected}
+    onClick={option.onSelect}
+    aria-pressed={option.selected}
     sx={{
-      ...cardOutline(card),
+      ...optionOutline(option),
       position: "relative",
       minHeight: 108,
       flexDirection: "column",
@@ -66,19 +84,19 @@ const OptionCard = ({ card }: { card: PickerCard }) => (
       textAlign: "center",
     }}
   >
-    {card.icon && <CardIcon icon={card.icon} size={38} />}
+    {option.icon && <OptionIcon icon={option.icon} size={38} />}
     <Typography fontWeight={600} fontSize="1.1rem" lineHeight={1.2}>
-      {card.label}
+      {option.label}
     </Typography>
-    {!!card.subcategoryCount && <SubcategoryCount count={card.subcategoryCount} />}
-    {card.selected && (
+    {!!option.subcategoryCount && <SubcategoryCount count={option.subcategoryCount} />}
+    {option.selected && (
       <CheckCircle color="primary" sx={{ position: "absolute", top: 10, right: 10 }} />
     )}
   </ButtonBase>
 );
 
 /** Stacked, so a selected tile with Subcategories leaves its name as much room as the others. */
-const TileMarks = ({ card: { selected, subcategoryCount } }: { card: PickerCard }) => (
+const TileMarks = ({ option: { selected, subcategoryCount } }: { option: PickerOption }) => (
   // Without a mark the column leaves the flow, so it takes no gap from the name.
   <Box
     sx={{ display: "flex", flexDirection: "column", alignItems: "center", "&:empty": { display: "none" } }}
@@ -89,12 +107,12 @@ const TileMarks = ({ card: { selected, subcategoryCount } }: { card: PickerCard 
 );
 
 /** « Tuiles »: a horizontal tile, where a chevron stands for the Subcategories. */
-const OptionTile = ({ card }: { card: PickerCard }) => (
+const OptionTile = ({ option }: { option: PickerOption }) => (
   <ButtonBase
-    onClick={card.onSelect}
-    aria-pressed={card.selected}
+    onClick={option.onSelect}
+    aria-pressed={option.selected}
     sx={{
-      ...cardOutline(card),
+      ...optionOutline(option),
       minHeight: 72,
       justifyContent: "flex-start",
       // Tight on the sides, so that the longest word of a name fits on one line.
@@ -105,27 +123,27 @@ const OptionTile = ({ card }: { card: PickerCard }) => (
       textAlign: "left",
     }}
   >
-    {card.icon && <CardIcon icon={card.icon} size={28} />}
+    {option.icon && <OptionIcon icon={option.icon} size={28} />}
     {/* A name wraps between words: only a word wider than the tile is cut. */}
     <Typography
       fontWeight={600}
       lineHeight={1.2}
       sx={{ flex: 1, minWidth: 0, overflowWrap: "break-word" }}
     >
-      {card.label}
+      {option.label}
     </Typography>
-    <TileMarks card={card} />
+    <TileMarks option={option} />
   </ButtonBase>
 );
 
-/** How each look draws one card, and spaces the cards out. */
-const CARD_LOOKS = {
+/** How each look draws one option, and spaces the options out. */
+const LOOK_LAYOUTS = {
   cards: { Option: OptionCard, minColumnWidth: 150, gap: 2 },
   // At least 180px; 200 keeps words such as « Matériauthèque » whole at the kiosk width.
   tiles: { Option: OptionTile, minColumnWidth: 200, gap: 1.5 },
 } as const satisfies Record<
-  CardLook,
-  { Option: ComponentType<{ card: PickerCard }>; minColumnWidth: number; gap: number }
+  OptionLook,
+  { Option: ComponentType<{ option: PickerOption }>; minColumnWidth: number; gap: number }
 >;
 
 /** Whether the latest input was a key press, rather than a tap or a click. */
@@ -147,26 +165,26 @@ const useLastInputWasKey = () => {
 };
 
 const OptionGrid = ({
-  cards,
+  options,
   lastInputWasKey,
 }: {
-  cards: PickerCard[];
+  options: PickerOption[];
   lastInputWasKey: RefObject<boolean>;
 }) => {
-  const { cardLook } = useTouchLayout();
-  const { Option, minColumnWidth, gap } = CARD_LOOKS[cardLook];
+  const { optionLook } = useTouchLayout();
+  const { Option, minColumnWidth, gap } = LOOK_LAYOUTS[optionLook];
   const gridRef = useRef<HTMLDivElement>(null);
 
   // The grid is redrawn at each step, which takes the focused button away. From the keyboard, the
-  // current card takes over (else the first one), so that Tab carries on from there. Not after a
-  // tap: the browser may still draw a focus ring around a card focused by code.
+  // current option takes over (else the first one), so that Tab carries on from there. Not after a
+  // tap: the browser may still draw a focus ring around a button focused by code.
   useEffect(() => {
     if (!lastInputWasKey.current) return;
     const grid = gridRef.current;
-    const card =
+    const option =
       grid?.querySelector<HTMLElement>('[aria-pressed="true"]') ??
       grid?.querySelector<HTMLElement>("[aria-pressed]");
-    card?.focus();
+    option?.focus();
   }, [lastInputWasKey]);
 
   return (
@@ -178,8 +196,8 @@ const OptionGrid = ({
         gridTemplateColumns: `repeat(auto-fill, minmax(${minColumnWidth}px, 1fr))`,
       }}
     >
-      {cards.map((card) => (
-        <Option key={card.key} card={card} />
+      {options.map((option) => (
+        <Option key={option.key} option={option} />
       ))}
     </Box>
   );
@@ -188,85 +206,99 @@ const OptionGrid = ({
 /** The same icon as in the dropdown entries, with the same fallback. */
 const categoryIcon = ({ icon }: CategoryModel) => <SelectedIcon iconName={icon || "Category"} />;
 
+/** What picking an option tells: whether it already was the current value. */
+interface Picked {
+  selected: boolean;
+}
+
+/** The option of a Category or of a Subcategory. */
+const toOption = (
+  category: CategoryModel,
+  selectedId: CategorySelection,
+  onPick: (id: number, picked: Picked) => void,
+): PickerOption => {
+  const selected = category.id == selectedId;
+  return {
+    key: category.id,
+    label: category.name,
+    icon: categoryIcon(category),
+    selected,
+    onSelect: () => onPick(category.id, { selected }),
+  };
+};
+
+/** Puts the dashed option, the one for the empty value, ahead of the others. */
+const withEmptyOption = (
+  options: PickerOption[],
+  empty: Pick<PickerOption, "label" | "selected" | "onSelect"> | undefined,
+): PickerOption[] => (empty ? [{ ...empty, key: "empty", dashed: true }, ...options] : options);
+
 /** The Subcategory step of the modal: where the current Category's Subcategories are picked. */
 interface SubcategoryStep {
-  selectedId: unknown;
-  /** Set only where an empty Subcategory is valid: adds the dashed card that picks it. */
+  selectedId: CategorySelection;
+  /** Set only where an empty Subcategory is valid: adds the dashed option that picks it. */
   emptyLabel?: string;
-  onPick: (id: number | "") => void;
+  onPick: (id: CategoryValue) => void;
 }
 
-interface CategoryCardsOptions {
+interface CategoryOptionsArgs {
   categories: CategoryModel[];
-  selectedId: unknown;
-  /** The empty Category, only where it is a real choice (« Toutes » in a filter bar). */
-  emptyCategory?: { value: number | string; label: string };
-  onPick: (id: number | string, picked: { selected: boolean; hasSubcategories: boolean }) => void;
+  selectedId: CategorySelection;
+  /** The empty Category, only where it is a real choice. */
+  emptyCategory?: EmptyCategoryOption;
+  onPick: (id: CategoryValue, picked: Picked & { hasSubcategories: boolean }) => void;
 }
 
-const toCategoryCards = ({
+const toCategoryOptions = ({
   categories,
   selectedId,
   emptyCategory,
   onPick,
-}: CategoryCardsOptions) => {
-  const cards: PickerCard[] = categories.map((category) => {
-    const selected = category.id == selectedId;
+}: CategoryOptionsArgs) => {
+  const options = categories.map((category) => {
+    const subcategoryCount = category.subcategories?.length;
     return {
-      key: category.id,
-      label: category.name,
-      icon: categoryIcon(category),
-      subcategoryCount: category.subcategories?.length,
-      selected,
-      onSelect: () =>
-        onPick(category.id, { selected, hasSubcategories: !!category.subcategories?.length }),
+      ...toOption(category, selectedId, (id, picked) =>
+        onPick(id, { ...picked, hasSubcategories: !!subcategoryCount }),
+      ),
+      subcategoryCount,
     };
   });
-  if (!emptyCategory) return cards;
+  const emptySelected = (selectedId ?? "") === emptyCategory?.value;
 
-  const emptySelected = (selectedId ?? "") === emptyCategory.value;
-  const empty: PickerCard = {
-    key: "empty",
-    label: emptyCategory.label,
-    dashed: true,
-    selected: emptySelected,
-    onSelect: () =>
-      onPick(emptyCategory.value, { selected: emptySelected, hasSubcategories: false }),
-  };
-  return [empty, ...cards];
+  return withEmptyOption(
+    options,
+    emptyCategory && {
+      label: emptyCategory.label,
+      selected: emptySelected,
+      onSelect: () =>
+        onPick(emptyCategory.value, { selected: emptySelected, hasSubcategories: false }),
+    },
+  );
 };
 
-const toSubcategoryCards = (
+const toSubcategoryOptions = (
   subcategories: CategoryModel[],
   {
     selectedId,
     emptyLabel,
     onPick,
   }: Pick<SubcategoryStep, "selectedId" | "emptyLabel"> & {
-    onPick: (id: number | "", picked: { selected: boolean }) => void;
+    onPick: (id: CategoryValue, picked: Picked) => void;
   },
 ) => {
-  const cards: PickerCard[] = subcategories.map((subcategory) => {
-    const selected = subcategory.id == selectedId;
-    return {
-      key: subcategory.id,
-      label: subcategory.name,
-      icon: categoryIcon(subcategory),
-      selected,
-      onSelect: () => onPick(subcategory.id, { selected }),
-    };
-  });
-  if (emptyLabel === undefined) return cards;
-
   const emptySelected = !selectedId;
-  const empty: PickerCard = {
-    key: "empty",
-    label: emptyLabel,
-    dashed: true,
-    selected: emptySelected,
-    onSelect: () => onPick("", { selected: emptySelected }),
-  };
-  return [empty, ...cards];
+
+  return withEmptyOption(
+    subcategories.map((subcategory) => toOption(subcategory, selectedId, onPick)),
+    emptyLabel === undefined
+      ? undefined
+      : {
+          label: emptyLabel,
+          selected: emptySelected,
+          onSelect: () => onPick("", { selected: emptySelected }),
+        },
+  );
 };
 
 const PickerHeader = ({
@@ -313,20 +345,20 @@ interface CategoryPickerDialogProps {
   categories: CategoryModel[];
   /** Narrows the Category cards, like the entries of the dropdown. */
   filterCategories?: (category: CategoryModel) => boolean;
-  categoryId: unknown;
-  onPickCategory: (id: number | string) => void;
-  emptyCategory?: CategoryCardsOptions["emptyCategory"];
+  categoryId: CategorySelection;
+  onPickCategory: (id: CategoryValue) => void;
+  emptyCategory?: EmptyCategoryOption;
   /** Absent where there is no Subcategory to pick: picking a Category then closes the modal. */
   subcategoryStep?: SubcategoryStep;
   /** Once the modal has faded out, and the focus has been sent back to where it was. */
   onExited?: () => void;
 }
 
-/** What one step of the modal shows: its header, and its cards. */
+/** What one step of the modal shows: its header, and its options. */
 interface StepView {
   title: string;
   onBack?: () => void;
-  cards: PickerCard[];
+  options: PickerOption[];
 }
 
 type StepViewProps = Omit<
@@ -344,17 +376,17 @@ const categoryStepView = (
     onStepChange,
     onClose,
   }: StepViewProps,
-  hasSubcategoryStep: boolean,
+  subcategoryStep: SubcategoryStep | undefined,
 ): StepView => ({
   title: "Catégorie",
-  cards: toCategoryCards({
+  options: toCategoryOptions({
     categories: categories.filter(filterCategories),
     selectedId: categoryId,
     emptyCategory,
     onPick: (id, { selected, hasSubcategories }) => {
       // Like the dropdown: only a new value is written, so the form does not see a change.
       if (!selected) onPickCategory(id);
-      if (hasSubcategoryStep && hasSubcategories) onStepChange("subcategory");
+      if (subcategoryStep && hasSubcategories) onStepChange("subcategory");
       else onClose();
     },
   }),
@@ -368,7 +400,7 @@ const subcategoryStepView = (
   return {
     title: `Catégorie › ${category?.name}`,
     onBack: () => onStepChange("category"),
-    cards: toSubcategoryCards(category?.subcategories ?? [], {
+    options: toSubcategoryOptions(category?.subcategories ?? [], {
       ...subcategoryStep,
       onPick: (id, { selected }) => {
         if (!selected) subcategoryStep.onPick(id);
@@ -378,7 +410,19 @@ const subcategoryStepView = (
   };
 };
 
-/** The touch mode replacement of the Catégorie and Sous-catégorie menus: every option is a card. */
+const STEP_VIEWS = {
+  category: categoryStepView,
+  // Where there is no Subcategory to pick, the modal has its Category step only.
+  subcategory: (props: StepViewProps, subcategoryStep: SubcategoryStep | undefined) =>
+    subcategoryStep
+      ? subcategoryStepView(props, subcategoryStep)
+      : categoryStepView(props, subcategoryStep),
+} as const satisfies Record<
+  CategoryPickerStep,
+  (props: StepViewProps, subcategoryStep: SubcategoryStep | undefined) => StepView
+>;
+
+/** The touch mode replacement of the Catégorie and Sous-catégorie menus: a grid of big buttons. */
 export const CategoryPickerDialog = ({
   open,
   step,
@@ -388,10 +432,7 @@ export const CategoryPickerDialog = ({
 }: CategoryPickerDialogProps) => {
   const titleId = useId();
   const lastInputWasKey = useLastInputWasKey();
-  const { title, onBack, cards } =
-    step === "subcategory" && subcategoryStep
-      ? subcategoryStepView(props, subcategoryStep)
-      : categoryStepView(props, !!subcategoryStep);
+  const { title, onBack, options } = STEP_VIEWS[step](props, subcategoryStep);
 
   return (
     <Dialog
@@ -408,7 +449,7 @@ export const CategoryPickerDialog = ({
     >
       <PickerHeader titleId={titleId} title={title} onBack={onBack} onClose={props.onClose} />
       <DialogContent sx={{ p: 3 }}>
-        <OptionGrid key={step} cards={cards} lastInputWasKey={lastInputWasKey} />
+        <OptionGrid key={step} options={options} lastInputWasKey={lastInputWasKey} />
       </DialogContent>
     </Dialog>
   );

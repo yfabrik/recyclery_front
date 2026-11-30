@@ -76,7 +76,7 @@ export const ArrivalFilterForm = ({ categories, defaultValues, onChange }: Filte
                         name="category_id"
                         label="Catégorie"
                         categories={categories}
-                        emptyOption={{ value: "", label: "Toutes les catégories", isChoice: true }}
+                        emptyOption={{ value: "", label: "Toutes les catégories", showInTouchModal: true }}
                     />
                 </Grid>
                 <Grid size={{ xs: 12, md: 3 }}>

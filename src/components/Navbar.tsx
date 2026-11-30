@@ -33,7 +33,8 @@ import {
 import { useState, type ElementType, type MouseEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useAuth, type PermissionAction, type PermissionModule } from '../contexts/AuthContext';
-import { useTouchLayout, type CardLook } from '../contexts/TouchLayoutContext';
+import { NEXT_OPTION_LOOK, OPTION_LOOK_NAMES, type OptionLook } from '../constants/optionLooks';
+import { useTouchLayout } from '../contexts/TouchLayoutContext';
 import { getUserRoleLabel } from '../constants/userRoles';
 
 interface NavBarProps {
@@ -131,7 +132,7 @@ const Navbar = ({ onMenuToggle }: NavBarProps) => {
           </Box>
 
           {/* Mode tactile. Le look des cartes est avant : le bouton du mode ne bouge pas quand il apparaît. */}
-          <CardLookToggle />
+          <OptionLookToggle />
           <TouchLayoutToggle />
 
           {/* Notifications */}
@@ -193,20 +194,20 @@ const TouchLayoutToggle = () => {
   );
 };
 
-/** Per current card look: what the button names, the look it switches to. */
-const CARD_LOOK_SWITCHES = {
-  cards: { tooltip: 'Tuiles', label: 'Afficher en tuiles', Icon: ViewAgenda },
-  tiles: { tooltip: 'Cartes', label: 'Afficher en cartes', Icon: GridView },
-} as const satisfies Record<CardLook, { tooltip: string; label: string; Icon: ElementType }>;
+/** Per current look: how the button shows the look it switches to. */
+const OPTION_LOOK_SWITCHES = {
+  cards: { label: 'Afficher en tuiles', Icon: ViewAgenda },
+  tiles: { label: 'Afficher en cartes', Icon: GridView },
+} as const satisfies Record<OptionLook, { label: string; Icon: ElementType }>;
 
-const CardLookToggle = () => {
-  const { isTouchLayout, cardLook, toggleCardLook } = useTouchLayout();
+const OptionLookToggle = () => {
+  const { isTouchLayout, optionLook, toggleOptionLook } = useTouchLayout();
   if (!isTouchLayout) return null;
-  const { tooltip, label, Icon } = CARD_LOOK_SWITCHES[cardLook];
+  const { label, Icon } = OPTION_LOOK_SWITCHES[optionLook];
 
   return (
-    <Tooltip title={tooltip}>
-      <IconButton color="inherit" aria-label={label} onClick={toggleCardLook} sx={iconButtonHoverSx}>
+    <Tooltip title={OPTION_LOOK_NAMES[NEXT_OPTION_LOOK[optionLook]]}>
+      <IconButton color="inherit" aria-label={label} onClick={toggleOptionLook} sx={iconButtonHoverSx}>
         <Icon />
       </IconButton>
     </Tooltip>
