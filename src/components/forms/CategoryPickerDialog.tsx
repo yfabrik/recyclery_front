@@ -343,7 +343,7 @@ interface CategoryPickerDialogProps {
   onStepChange: (step: CategoryPickerStep) => void;
   onClose: () => void;
   categories: CategoryModel[];
-  /** Narrows the Category cards, like the entries of the dropdown. */
+  /** Narrows the Category options, like the entries of the dropdown. */
   filterCategories?: (category: CategoryModel) => boolean;
   categoryId: CategorySelection;
   onPickCategory: (id: CategoryValue) => void;

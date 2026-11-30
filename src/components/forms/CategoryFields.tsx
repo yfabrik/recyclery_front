@@ -64,7 +64,7 @@ type CategoryFieldProps<
   setValue?: UseFormSetValue<TFieldValues>;
   /**
    * An empty Subcategory is a valid answer (a Category promotion may cover the whole Category):
-   * the touch modal then offers it as a card. The dropdown always lists it.
+   * the touch modal then offers it too. The dropdown always lists it.
    */
   subcategoryOptional?: boolean;
 };

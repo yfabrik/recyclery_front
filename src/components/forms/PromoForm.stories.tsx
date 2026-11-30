@@ -88,7 +88,7 @@ export const SubmitWithNullEndDate: Story = {
   },
 };
 
-/** A Category promotion may cover the whole Category: touch mode offers the « Aucune » card here. */
+/** A Category promotion may cover the whole Category: touch mode offers « Aucune » here. */
 export const TouchWholeCategory: Story = {
   globals: { touchLayout: "on" },
   args: { defaultValues: { category_id: 1, subcategory_id: 12 } },

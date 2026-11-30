@@ -59,7 +59,7 @@ export const Landfill: Story = {
   },
 };
 
-/** A Subcategory is required: no empty card in the touch modal, and submit still refuses none. */
+/** A Subcategory is required: no empty option in the touch modal, and submit still refuses none. */
 export const TouchSubcategoryRequired: Story = {
   globals: { touchLayout: "on" },
   play: async ({ canvasElement }) => {

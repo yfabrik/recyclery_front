@@ -187,7 +187,7 @@ export const LookSurvivesReload: Story = {
   },
 };
 
-/** The most crowded Navbar, an admin's in touch mode, with the extra card look button. */
+/** The most crowded Navbar, an admin's in touch mode, with the extra look button. */
 export const FitsTheKioskInTouchMode: Story = {
   globals: { touchLayout: "on", viewport: { value: "kiosk" } },
   play: async ({ canvasElement }) => {
@@ -198,7 +198,7 @@ export const FitsTheKioskInTouchMode: Story = {
     await waitFor(() => expect(lookButton()).toBeInTheDocument());
 
     const buttons = () => within(within(canvasElement).getByRole("banner")).getAllByRole("button");
-    // The menu, the 7 quick links of an admin, then the card look, touch mode, notifications and user.
+    // The menu, the 7 quick links of an admin, then the look, touch mode, notifications and user.
     await expect(buttons()).toHaveLength(12);
     const offScreen = () =>
       buttons()
