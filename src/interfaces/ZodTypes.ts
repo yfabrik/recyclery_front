@@ -131,6 +131,12 @@ export const weekDays = (message?: string) =>
 export const filterIsoDate = (message?: string) =>
   z.coerce.date({ message }).transform((val) => toIsoDate(val));
 
+/**
+ * Filter switch: the form holds a boolean, the URL the string `"true"` / `"false"`.
+ * Not `z.coerce.boolean()`: it reads any non-empty string, `"false"` included, as `true`.
+ */
+export const filterBoolean = () => z.union([z.boolean(), z.stringbool()]);
+
 /** Optional filter date; empty/null stays null. */
 export const optionalFilterIsoDate = () =>
   z.preprocess(

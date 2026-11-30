@@ -8,7 +8,6 @@ import {
   getApiSuccessMessage,
 } from "../../utils/apiToastMessage";
 import type { CashSession, TransactionModel } from "../../interfaces/Models";
-import { fetchCategories } from "../../services/api/categories";
 import {
   createRefund,
   deleteTransaction,
@@ -18,6 +17,7 @@ import {
 import { RefundTransactionDialog } from "../transactions/RefundTransactionDialog";
 import { TransactionDetailsDialog } from "../transactions/TransactionDetailsDialog";
 import { TransactionListTable } from "../transactions/TransactionListTable";
+import { HistoryBreakdownCards } from "../transactions/HistoryBreakdownCards";
 import type { CartFormOutput as EditTransactionSchema } from "../../services/schema/cart";
 import { useReceiptPrint } from "../ReceiptPrint";
 import { useGiftCardPrint } from "./GiftCartPrint";
@@ -34,6 +34,12 @@ import { reprintTransactionReceipt } from "../../utils/transactionReceipt";
 import { SalesHistoryExport } from "./SalesHistoryExport";
 import type { RefundDataInput } from "@recyclerie/api/schemas/salesTransactions";
 import { useUrlFilters } from "../../hooks/useUrlFilters";
+import { useSellCategories } from "../../hooks/useSellCategories";
+import { useTransactionsHistoryStats } from "../../hooks/useTransactionsHistoryStats";
+import {
+  TRANSACTIONS_HISTORY_QUERY_KEY,
+  transactionsHistoryQueryKey,
+} from "./transactionsHistoryQueryKeys";
 
 export const SalesHistory = ({
   activeSession,
@@ -54,43 +60,33 @@ export const SalesHistory = ({
     defaults,
     withPage: true,
   });
-  const query = useMemo(() => toSaleHistoryQuery(filters), [filters]);
+  const query = useMemo(
+    () => toSaleHistoryQuery(filters, activeSession.id),
+    [filters, activeSession.id],
+  );
 
-  const categories = useQuery({
-    queryKey: [
-      "categories",
-      { include: ["category", "promo"], only_category: true, sell: true },
-    ],
-    queryFn: () =>
-      fetchCategories({
-        include: ["category", "promo"],
-        only_category: true,
-        sell: true,
-      }).then((response) => response.data.data),
-  });
+  const categories = useSellCategories();
 
+  const storeId = activeSession.CashRegister?.recyclery_id;
+
+  // The whole Store when the switch is off: every register, as the server pages it.
   const transactionsHistory = useQuery({
-    queryKey: [
-      "transactionsHistory",
-      { store_id: activeSession.CashRegister?.recyclery_id, page, query },
-    ],
+    queryKey: transactionsHistoryQueryKey({ store_id: storeId, page, query }),
     queryFn: () =>
       getTransactions({
         ...query,
-        store_id: activeSession.CashRegister?.recyclery_id,
+        store_id: storeId,
         include: ["refund", "items"],
         page,
       }).then((response) => response.data),
-    enabled: !!activeSession.CashRegister?.recyclery_id,
+    enabled: !!storeId,
   });
 
-  const cashRegisterTransactions = (
-    transactionsHistory.data?.data || []
-  ).filter(
-    (transaction) =>
-      transaction.CashSession?.cash_register_id ===
-      activeSession.cash_register_id ||
-      transaction.cash_session_id === activeSession.id,
+  // The cards break down the list's rows: same query, all pages. Its key is under the
+  // list's, so every invalidation of the list below refreshes them too.
+  const transactionsHistoryStats = useTransactionsHistoryStats(
+    { ...query, store_id: storeId },
+    { enabled: !!storeId },
   );
 
   const addRefund = useMutation({
@@ -98,6 +94,7 @@ export const SalesHistory = ({
       createRefund(v.id, v.data),
     onSuccess: async (data, variables) => {
       handleCloseRefundDialog();
+      queryClient.invalidateQueries({ queryKey: TRANSACTIONS_HISTORY_QUERY_KEY });
       toast.success(
         getApiSuccessMessage(data, "Remboursement effectué avec succès"),
       );
@@ -138,7 +135,7 @@ export const SalesHistory = ({
       toast.success(
         getApiSuccessMessage(data, "Transaction mise à jour avec succès"),
       );
-      queryClient.invalidateQueries({ queryKey: ["transactionsHistory"] });
+      queryClient.invalidateQueries({ queryKey: TRANSACTIONS_HISTORY_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ["transactionDetails", variables.id] });
       handleCloseTransactionDetailsDialog();
     },
@@ -152,7 +149,7 @@ export const SalesHistory = ({
   const removeTransaction = useMutation({
     mutationFn: (id: number) => deleteTransaction(id),
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["transactionsHistory"] });
+      queryClient.invalidateQueries({ queryKey: TRANSACTIONS_HISTORY_QUERY_KEY });
       toast.success(
         getApiSuccessMessage(data, "Transaction mise à jour avec succès"),
       );
@@ -229,6 +226,10 @@ export const SalesHistory = ({
         />
       </Paper>
 
+      <Box sx={{ mb: 2 }}>
+        <HistoryBreakdownCards stats={transactionsHistoryStats} />
+      </Box>
+
       <Paper sx={{ p: 2 }}>
         <Box
           sx={{
@@ -243,7 +244,10 @@ export const SalesHistory = ({
             variant="h6"
             sx={{ display: "flex", alignItems: "center", gap: 1 }}
           >
-            <Description /> Historique des transactions de la caisse
+            <Description />
+            {filters.current_session
+              ? "Transactions de la session en cours"
+              : "Transactions du magasin"}
           </Typography>
           <SalesHistoryExport
             activeSession={activeSession}
@@ -251,9 +255,13 @@ export const SalesHistory = ({
           />
         </Box>
         <TransactionListTable
-          transactions={cashRegisterTransactions}
+          transactions={transactionsHistory.data?.data ?? []}
           isLoading={transactionsHistory.isLoading}
-          emptyMessage="Aucune transaction trouvée pour cette caisse."
+          emptyMessage={
+            filters.current_session
+              ? "Aucune transaction pour la session en cours."
+              : "Aucune transaction trouvée pour ce magasin."
+          }
           page={page}
           total={transactionsHistory.data?.pagination?.total || 0}
           onPageChange={setPage}

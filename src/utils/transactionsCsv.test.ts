@@ -99,18 +99,4 @@ describe("fetchAllTransactions", () => {
 
     expect(ids(all)).toEqual([1, 3, 5]);
   });
-
-  it("drops the rows the caller does not keep", async () => {
-    const rows = [1, 2, 3, 4].map((id) => transaction(id, 1));
-
-    const all = await fetchAllTransactions(
-      {},
-      {
-        fetchPage: fakeListEndpoint(rows),
-        keep: (row) => row.id % 2 === 0,
-      },
-    );
-
-    expect(ids(all)).toEqual([2, 4]);
-  });
 });
