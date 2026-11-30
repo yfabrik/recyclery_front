@@ -31,7 +31,9 @@ const selectedBackground = (theme: Theme) => alpha(theme.palette.primary.main, 0
 
 /** The current value is marked; a dashed outline stands for the empty value. */
 const cardOutline = ({ selected, dashed = false }: PickerCard) => ({
-  borderRadius: 4,
+  // A multiple of the theme's radius, 12px in touch mode: rounder corners would run into the
+  // check and into the Subcategory count.
+  borderRadius: 2,
   border: 2,
   borderStyle: dashed ? "dashed" : "solid",
   borderColor: selected ? "primary.main" : "divider",
@@ -93,8 +95,6 @@ const OptionTile = ({ card }: { card: PickerCard }) => (
     aria-pressed={card.selected}
     sx={{
       ...cardOutline(card),
-      // Rounder corners would run into the check, stacked above the chevron.
-      borderRadius: 2,
       minHeight: 72,
       justifyContent: "flex-start",
       // Tight on the sides, so that the longest word of a name fits on one line.

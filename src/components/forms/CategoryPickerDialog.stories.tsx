@@ -61,6 +61,32 @@ const splitsAWord = (text: Element) => {
   });
 };
 
+/** The boxes of what a card shows: each line of its texts, and each of its icons. */
+const contentBoxes = (card: HTMLElement) => [
+  ...[...card.querySelectorAll("p")].flatMap((text) => {
+    const range = text.ownerDocument.createRange();
+    range.selectNodeContents(text);
+    return [...range.getClientRects()];
+  }),
+  ...[...card.querySelectorAll("svg")].map((icon) => icon.getBoundingClientRect()),
+];
+
+/** Whether something in a card reaches into one of its rounded corners, past the inner curve. */
+const runsIntoACorner = (card: HTMLElement) => {
+  const style = getComputedStyle(card);
+  const radius = Number.parseFloat(style.borderTopLeftRadius);
+  const curve = radius - Number.parseFloat(style.borderTopWidth);
+  const outer = card.getBoundingClientRect();
+  return contentBoxes(card).some((box) => {
+    // How far the box stays from each side of the card.
+    const sides = [box.left - outer.left, outer.right - box.right];
+    const ends = [box.top - outer.top, outer.bottom - box.bottom];
+    return sides.some((x) =>
+      ends.some((y) => x < radius && y < radius && Math.hypot(radius - x, radius - y) > curve),
+    );
+  });
+};
+
 /** What does not fit in the modal. Empty lists and no scrolling: every card is on screen at once. */
 const measureModal = (modal: HTMLElement) => {
   const view = modal.ownerDocument.defaultView;
@@ -95,6 +121,8 @@ const measureModal = (modal: HTMLElement) => {
 
   const split = cards.filter((card) => [...card.querySelectorAll("p")].some(splitsAWord));
 
+  const cornered = cards.filter(runsIntoACorner);
+
   const names = (elements: Element[]) => elements.map((element) => element.textContent);
   return {
     content,
@@ -103,15 +131,17 @@ const measureModal = (modal: HTMLElement) => {
     offScreen: names(offScreen),
     spilling: names(spilling),
     split: names(split),
+    cornered: names(cornered),
   };
 };
 
 const expectAllOnScreen = async (modal: HTMLElement) => {
-  const { scrolling, offScreen, spilling, split } = measureModal(modal);
+  const { scrolling, offScreen, spilling, split, cornered } = measureModal(modal);
   await expect(scrolling).toHaveLength(0);
   await expect(offScreen).toEqual([]);
   await expect(spilling).toEqual([]);
   await expect(split).toEqual([]);
+  await expect(cornered).toEqual([]);
 };
 
 const expectViewport = async (
@@ -255,8 +285,10 @@ export const CartesLook: Story = {
 
     await modal.tap(/^Vêtements/);
     const reopened = await pickWomenAndReopen(canvasElement, modal);
+    await expectAllOnScreen(reopened.element);
     await reopened.tap("Retour aux catégories");
     await expect(marks(reopened.card(/^Vêtements/))).toEqual(["check"]);
+    await expectAllOnScreen(reopened.element);
   },
 };
 
@@ -292,9 +324,11 @@ export const TuilesLook: Story = {
     // The current values are checked.
     const reopened = await pickWomenAndReopen(canvasElement, modal);
     await expect(marks(reopened.card(/^Enfant/))).toEqual([]);
+    await expect(measureModal(reopened.element).cornered).toEqual([]);
     await reopened.tap("Retour aux catégories");
     await expect(marks(reopened.card(/^Vêtements/))).toEqual(["check", "chevron"]);
     await expect(marks(reopened.card(/^Mobilier/))).toEqual(["chevron"]);
+    await expect(measureModal(reopened.element).cornered).toEqual([]);
   },
 };
 
