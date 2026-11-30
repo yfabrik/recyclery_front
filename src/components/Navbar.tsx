@@ -6,6 +6,7 @@ import {
   DeleteSweep,
   DesktopWindows,
   ExitToApp,
+  GridView,
   Inventory,
   Menu as MenuIcon,
   Notifications,
@@ -14,6 +15,7 @@ import {
   Settings,
   Store,
   TouchApp,
+  ViewAgenda,
 } from '@mui/icons-material';
 import {
   AppBar,
@@ -31,7 +33,7 @@ import {
 import { useState, type ElementType, type MouseEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useAuth, type PermissionAction, type PermissionModule } from '../contexts/AuthContext';
-import { useTouchLayout } from '../contexts/TouchLayoutContext';
+import { useTouchLayout, type CardLook } from '../contexts/TouchLayoutContext';
 import { getUserRoleLabel } from '../constants/userRoles';
 
 interface NavBarProps {
@@ -49,6 +51,7 @@ const Navbar = ({ onMenuToggle }: NavBarProps) => {
 
 
   const { isAuthenticated, hasModuleAccess } = useAuth();
+  const { isTouchLayout } = useTouchLayout();
 
 
 
@@ -120,14 +123,15 @@ const Navbar = ({ onMenuToggle }: NavBarProps) => {
 
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           {/* Navigation rapide */}
-          <Box sx={{ display: { xs: 'none', md: 'flex' }, gap: 1 }}>
+          <Box sx={{ display: { xs: 'none', md: 'flex' }, gap: isTouchLayout ? 0.5 : 1 }}>
             {/* Éléments principaux */}
             {filteredMainMenuItems.map((item) => (
               <NavbarItem key={item.path} item={item} />
             ))}
           </Box>
 
-          {/* Mode tactile */}
+          {/* Mode tactile. Le look des cartes est avant : le bouton du mode ne bouge pas quand il apparaît. */}
+          <CardLookToggle />
           <TouchLayoutToggle />
 
           {/* Notifications */}
@@ -184,6 +188,26 @@ const TouchLayoutToggle = () => {
         }}
       >
         {isTouchLayout ? <DesktopWindows /> : <TouchApp />}
+      </IconButton>
+    </Tooltip>
+  );
+};
+
+/** Per current card look: what the button names, the look it switches to. */
+const CARD_LOOK_SWITCHES = {
+  cards: { tooltip: 'Tuiles', label: 'Afficher en tuiles', Icon: ViewAgenda },
+  tiles: { tooltip: 'Cartes', label: 'Afficher en cartes', Icon: GridView },
+} as const satisfies Record<CardLook, { tooltip: string; label: string; Icon: ElementType }>;
+
+const CardLookToggle = () => {
+  const { isTouchLayout, cardLook, toggleCardLook } = useTouchLayout();
+  if (!isTouchLayout) return null;
+  const { tooltip, label, Icon } = CARD_LOOK_SWITCHES[cardLook];
+
+  return (
+    <Tooltip title={tooltip}>
+      <IconButton color="inherit" aria-label={label} onClick={toggleCardLook} sx={iconButtonHoverSx}>
+        <Icon />
       </IconButton>
     </Tooltip>
   );
@@ -293,6 +317,7 @@ interface NavbarItemProps {
 const NavbarItem = ({ item }: NavbarItemProps) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { isTouchLayout } = useTouchLayout();
   const Icon = item.icon;
   const isActive = location.pathname === item.path;
   return (
@@ -302,6 +327,8 @@ const NavbarItem = ({ item }: NavbarItemProps) => {
         onClick={() => navigate(item.path)}
         startIcon={<Icon />}
         sx={{
+          // The wide touch padding would push the buttons on the right off the kiosk screen.
+          ...(isTouchLayout && { px: 1 }),
           backgroundColor: isActive ? 'rgba(255,255,255,0.15)' : 'transparent',
           borderRadius: '8px',
           fontWeight: isActive ? 'bold' : 'normal',
