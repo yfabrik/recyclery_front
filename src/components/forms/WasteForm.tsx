@@ -10,8 +10,8 @@ import {
   type WasteFormOutput,
   type WasteFormValues,
 } from "../../services/schema/waste";
+import { FormCategorySubcategoryFields } from "./CategoryFields";
 import {
-  FormCategorySubcategoryFields,
   FormDate,
   FormInput,
   FormNumber,

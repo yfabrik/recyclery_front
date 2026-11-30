@@ -16,7 +16,7 @@ import {
   FormCategorySelect,
   FormCategorySubcategoryFields,
   FormSubcategorySelect,
-} from "./FormBase";
+} from "./CategoryFields";
 
 type FormValues = {
   category_id: number | "";

@@ -12,7 +12,7 @@ import { installFakeServer, ok, restoreAxios } from "../stories/fakeAxios";
 import { mockCategories } from "../stories/fixtures/categories";
 import { expectModalClosed, openModal, selectField } from "../stories/touchCategoryPicker";
 import { VIEWPORT_OPTIONS } from "../stories/viewports";
-import { FormCategorySelect } from "./forms/FormBase";
+import { FormCategorySelect } from "./forms/CategoryFields";
 import Navbar from "./Navbar";
 
 const admin = {

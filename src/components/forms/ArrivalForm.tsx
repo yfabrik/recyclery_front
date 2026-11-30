@@ -23,8 +23,8 @@ import {
   type ArrivalFormValues,
 } from "../../services/schema/arrival";
 import { usePrompt } from "../Prompt";
+import { FormCategorySubcategoryFields } from "./CategoryFields";
 import {
-  FormCategorySubcategoryFields,
   FormDate,
   FormInput,
   FormNumber,

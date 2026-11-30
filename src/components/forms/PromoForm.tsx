@@ -8,7 +8,8 @@ import {
     type PromoFormOutput,
     type PromoFormValues,
 } from "../../services/schema/promotion"
-import { FormCategorySubcategoryFields, FormDate, FormMultiSelect, FormNumber, FormSwitch, type BaseFormProps } from "./FormBase"
+import { FormCategorySubcategoryFields } from "./CategoryFields"
+import { FormDate, FormMultiSelect, FormNumber, FormSwitch, type BaseFormProps } from "./FormBase"
 
 export type { PromoFormOutput, PromoFormValues }
 

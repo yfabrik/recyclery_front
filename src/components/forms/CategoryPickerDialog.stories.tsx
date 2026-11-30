@@ -14,7 +14,7 @@ import {
 } from "../../stories/touchCategoryPicker";
 import { VIEWPORT_OPTIONS, VIEWPORTS } from "../../stories/viewports";
 import { CategoryPickerDialog } from "./CategoryPickerDialog";
-import { FormCategorySelect, FormCategorySubcategoryFields } from "./FormBase";
+import { FormCategorySelect, FormCategorySubcategoryFields } from "./CategoryFields";
 
 /**
  * Every shape the modal takes in the app: a filter bar, with its extra « Toutes les catégories »

@@ -10,7 +10,8 @@ import type {
 } from "react-hook-form";
 import type { CategoryModel } from "../../interfaces/Models";
 import type { EmptyCategoryOption } from "./CategoryPickerDialog";
-import { FormCategorySubcategoryFields, FormInput } from "./FormBase";
+import { FormCategorySubcategoryFields } from "./CategoryFields";
+import { FormInput } from "./FormBase";
 
 export interface ItemCoreFormValues {
   category_id: unknown;
