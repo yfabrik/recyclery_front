@@ -531,6 +531,91 @@ const MONEY_DENOMINATIONS = [
   { value: 500, label: "500 €", type: "bill", color: "#B0C4DE" },
 ] as const;
 
+type MoneyDenomination = (typeof MONEY_DENOMINATIONS)[number];
+
+const BADGE_SHAPES = {
+  coin: { width: 20, height: 20, borderRadius: "50%", fontSize: "8px" },
+  bill: { width: 24, height: 16, borderRadius: 0.5, fontSize: "7px" },
+} as const;
+
+/** A small coin or note in its colour, with its value. */
+const DenominationBadge = ({ denom }: { denom: MoneyDenomination }) => (
+  <Box
+    sx={{
+      ...BADGE_SHAPES[denom.type],
+      backgroundColor: denom.color,
+      border: "1px solid #333",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      fontWeight: "bold",
+      color: "#333",
+      flexShrink: 0,
+    }}
+  >
+    {denom.value < 1 ? `${denom.value * 100}c` : `${denom.value}€`}
+  </Box>
+);
+
+/** One coin or note of the money counter: − and + buttons, the count and its subtotal. */
+const DenominationRow = ({
+  denom,
+  count,
+  onStep,
+  onSet,
+}: {
+  denom: MoneyDenomination;
+  count: number;
+  onStep: (change: number) => void;
+  onSet: (count: string) => void;
+}) => (
+  <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, width: "100%" }}>
+    <DenominationBadge denom={denom} />
+    <Typography variant="caption" sx={{ minWidth: 70, flexShrink: 0 }}>
+      {denom.label}
+    </Typography>
+    <IconButton
+      size="small"
+      onClick={() => onStep(-1)}
+      disabled={!count}
+      sx={{ p: 0.5, flexShrink: 0 }}
+    >
+      <Remove fontSize="small" />
+    </IconButton>
+    <TextField
+      size="small"
+      value={count}
+      onChange={(e) => onSet(e.target.value)}
+      type="number"
+      slotProps={{
+        htmlInput: {
+          style: { textAlign: "center", width: 50 },
+          min: 0,
+        },
+      }}
+      sx={{
+        "& .MuiInputBase-root": { height: 28 },
+        // Compact counter rows: not the tall touch mode field.
+        "& .MuiInputBase-input": { py: 0 },
+        flexShrink: 0,
+      }}
+    />
+    <IconButton
+      size="small"
+      onClick={() => onStep(1)}
+      sx={{ p: 0.5, flexShrink: 0 }}
+    >
+      <Add fontSize="small" />
+    </IconButton>
+    <Typography
+      variant="caption"
+      sx={{ minWidth: 70, textAlign: "right", ml: "auto", fontWeight: "medium" }}
+    >
+      {formatCurrency(count * denom.value)}
+    </Typography>
+  </Box>
+);
+
 const MoneyCounterPrompt = ({
   value,
   setValue,
@@ -576,6 +661,17 @@ const MoneyCounterPrompt = ({
       [denomValue]: Math.max(0, parseInt(newCount) || 0),
     }));
   };
+
+  const renderRows = (type: MoneyDenomination["type"]) =>
+    MONEY_DENOMINATIONS.filter((d) => d.type === type).map((denom) => (
+      <DenominationRow
+        key={denom.value}
+        denom={denom}
+        count={counts[denom.value] || 0}
+        onStep={(change) => updateCount(denom.value, change)}
+        onSet={(count) => setCount(denom.value, count)}
+      />
+    ));
 
 
   const getTotalByType = (type: string) => {
@@ -627,84 +723,7 @@ const MoneyCounterPrompt = ({
                 Pièces
               </Typography>
               <Stack spacing={0.5}>
-                {MONEY_DENOMINATIONS.filter((d) => d.type === "coin")
-                  .map((denom) => (
-                    <Box
-                      key={denom.value}
-                      sx={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 0.5,
-                        width: "100%",
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          width: 20,
-                          height: 20,
-                          borderRadius: "50%",
-                          backgroundColor: denom.color,
-                          border: "1px solid #333",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          fontSize: "8px",
-                          fontWeight: "bold",
-                          color: "#333",
-                          flexShrink: 0,
-                        }}
-                      >
-                        {denom.value < 1
-                          ? `${denom.value * 100}c`
-                          : `${denom.value}€`}
-                      </Box>
-                      <Typography
-                        variant="caption"
-                        sx={{ minWidth: 70, flexShrink: 0 }}
-                      >
-                        {denom.label}
-                      </Typography>
-                      <IconButton
-                        size="small"
-                        onClick={() => updateCount(denom.value, -1)}
-                        disabled={!counts[denom.value]}
-                        sx={{ p: 0.5, flexShrink: 0 }}
-                      >
-                        <Remove fontSize="small" />
-                      </IconButton>
-                      <TextField
-                        size="small"
-                        value={counts[denom.value] || 0}
-                        onChange={(e) => setCount(denom.value, e.target.value)}
-                        type="number"
-                        slotProps={{
-                          htmlInput: {
-                            style: { textAlign: "center", width: 50 },
-                            min: 0,
-                          },
-                        }}
-                        sx={{ "& .MuiInputBase-root": { height: 28 }, flexShrink: 0 }}
-                      />
-                      <IconButton
-                        size="small"
-                        onClick={() => updateCount(denom.value, 1)}
-                        sx={{ p: 0.5, flexShrink: 0 }}
-                      >
-                        <Add fontSize="small" />
-                      </IconButton>
-                      <Typography
-                        variant="caption"
-                        sx={{
-                          minWidth: 70,
-                          textAlign: "right",
-                          ml: "auto",
-                          fontWeight: "medium",
-                        }}
-                      >
-                        {formatCurrency((counts[denom.value] || 0) * denom.value)}
-                      </Typography>
-                    </Box>
-                  ))}
+                {renderRows("coin")}
               </Stack>
               <Divider sx={{ my: 1 }} />
               <Box
@@ -738,82 +757,7 @@ const MoneyCounterPrompt = ({
                 Billets
               </Typography>
               <Stack spacing={0.5}>
-                {MONEY_DENOMINATIONS.filter((d) => d.type === "bill")
-                  .map((denom) => (
-                    <Box
-                      key={denom.value}
-                      sx={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 0.5,
-                        width: "100%",
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          width: 24,
-                          height: 16,
-                          backgroundColor: denom.color,
-                          border: "1px solid #333",
-                          borderRadius: 0.5,
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          fontSize: "7px",
-                          fontWeight: "bold",
-                          color: "#333",
-                          flexShrink: 0,
-                        }}
-                      >
-                        {denom.value}€
-                      </Box>
-                      <Typography
-                        variant="caption"
-                        sx={{ minWidth: 70, flexShrink: 0 }}
-                      >
-                        {denom.label}
-                      </Typography>
-                      <IconButton
-                        size="small"
-                        onClick={() => updateCount(denom.value, -1)}
-                        disabled={!counts[denom.value]}
-                        sx={{ p: 0.5, flexShrink: 0 }}
-                      >
-                        <Remove fontSize="small" />
-                      </IconButton>
-                      <TextField
-                        size="small"
-                        value={counts[denom.value] || 0}
-                        onChange={(e) => setCount(denom.value, e.target.value)}
-                        type="number"
-                        slotProps={{
-                          htmlInput: {
-                            style: { textAlign: "center", width: 50 },
-                            min: 0,
-                          },
-                        }}
-                        sx={{ "& .MuiInputBase-root": { height: 28 }, flexShrink: 0 }}
-                      />
-                      <IconButton
-                        size="small"
-                        onClick={() => updateCount(denom.value, 1)}
-                        sx={{ p: 0.5, flexShrink: 0 }}
-                      >
-                        <Add fontSize="small" />
-                      </IconButton>
-                      <Typography
-                        variant="caption"
-                        sx={{
-                          minWidth: 70,
-                          textAlign: "right",
-                          ml: "auto",
-                          fontWeight: "medium",
-                        }}
-                      >
-                        {formatCurrency((counts[denom.value] || 0) * denom.value)}
-                      </Typography>
-                    </Box>
-                  ))}
+                {renderRows("bill")}
               </Stack>
               <Divider sx={{ my: 1 }} />
               <Box
