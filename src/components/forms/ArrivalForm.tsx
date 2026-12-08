@@ -175,7 +175,6 @@ export const ArrivalForm = ({
                     sx: {
                       "& .MuiInputBase-input": {
                         fontSize: "1.2rem",
-                        padding: "16px 14px",
                         cursor: "pointer",
                         backgroundColor: "#f8f9fa",
                       },

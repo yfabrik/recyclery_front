@@ -6,6 +6,7 @@ import {
   type ThemeOptions,
 } from "@mui/material/styles";
 import { frFR as pickersFrFR } from "@mui/x-date-pickers/locales";
+import type {} from "@mui/x-date-pickers/themeAugmentation";
 
 const palette: ThemeOptions["palette"] = {
   primary: {
@@ -101,6 +102,13 @@ export const theme = createTheme(
   coreFrFR,
   pickersFrFR,
 );
+
+// Every single-line field in touch mode is 76px tall: one line of text (about
+// 24px) plus this padding above and below. The padding sits on the text itself so
+// that the whole height of the field can be tapped.
+const TOUCH_FIELD_HEIGHT = 76;
+const TOUCH_FIELD_PADDING_Y = 26;
+const touchFieldPadding = `${TOUCH_FIELD_PADDING_Y}px 14px`;
 
 export const touchTheme = createTheme(
   {
@@ -208,7 +216,11 @@ export const touchTheme = createTheme(
             fontSize: "1.05rem",
           },
           input: {
-            padding: "14px 14px",
+            padding: touchFieldPadding,
+            // Text areas grow with their rows and keep a tighter padding.
+            "textarea&": {
+              padding: "14px 14px",
+            },
           },
         },
       },
@@ -218,18 +230,34 @@ export const touchTheme = createTheme(
             minHeight: 48,
           },
           input: {
-            padding: "14px 14px",
+            padding: touchFieldPadding,
+            "textarea&": {
+              padding: "14px 14px",
+            },
           },
         },
       },
-      MuiSelect: {
+      MuiPickersOutlinedInput: {
         styleOverrides: {
-          select: {
-            minHeight: 48,
-            display: "flex",
-            alignItems: "center",
-            paddingTop: 14,
-            paddingBottom: 14,
+          sectionsContainer: {
+            padding: `${TOUCH_FIELD_PADDING_Y}px 0`,
+          },
+        },
+      },
+      MuiAutocomplete: {
+        styleOverrides: {
+          inputRoot: {
+            minHeight: TOUCH_FIELD_HEIGHT,
+          },
+        },
+      },
+      MuiInputLabel: {
+        styleOverrides: {
+          root: {
+            // Centres the label of an empty field in the taller box.
+            "&.MuiInputLabel-outlined:not(.MuiInputLabel-shrink)": {
+              transform: `translate(14px, ${TOUCH_FIELD_PADDING_Y}px) scale(1)`,
+            },
           },
         },
       },
