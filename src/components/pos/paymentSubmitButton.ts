@@ -60,15 +60,20 @@ const nameModes = (modes: readonly PaymentMethodValue[]) =>
  * - otherwise enabled "Encaisser <total> · <modes>" ("Encaisser 20,98 € · Carte bancaire"), in
  *   the mode's colour when there is a single one, primary otherwise. Store credit counts as a
  *   mode; Payments with no amount are ignored.
+ *
+ * While the Sale is being recorded (`isSubmitting`) the button keeps its label and colour
+ * but is disabled, so a double click cannot record it twice.
  */
 export const getSubmitButtonState = ({
   hasItems,
   cartTotal,
   payments,
+  isSubmitting = false,
 }: {
   hasItems: boolean;
   cartTotal: number;
   payments: readonly PaymentSplitValues[];
+  isSubmitting?: boolean;
 }): SubmitButtonState => {
   if (!hasItems) return blocked("Encaisser");
   if (hasPaymentMissingMethod(payments)) return blocked(CHOOSE_PAYMENT_METHOD);
@@ -88,7 +93,7 @@ export const getSubmitButtonState = ({
   const encaisser = `Encaisser ${formatCurrency(roundCurrency(cartTotal))}`;
   return {
     label: modes.length === 0 ? encaisser : `${encaisser} · ${nameModes(modes)}`,
-    disabled: false,
+    disabled: isSubmitting,
     color:
       modes.length === 1 && onlyMode
         ? BUTTON_COLOR_BY_METHOD_COLOR[getPaymentMethodColor(onlyMode)]

@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useInFlightGuard } from "./useInFlightGuard";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import {
@@ -354,10 +355,15 @@ export const usePointOfSale = ({
       includeTotalPrice: true,
     })
   }
+  // One Sale at a time: a double click on "Encaisser" must not record it twice.
+  // Returning the promise keeps react-hook-form's `isSubmitting` true until the
+  // request ends, which disables the button (PaymentPanel).
+  const submitGuard = useInFlightGuard();
   const handleValidateCart = (data: CartSchema) => {
-    if (activeSession) {
-      handleSell.mutate(cartPayloadToApi(data));
-    }
+    if (!activeSession) return;
+    return submitGuard.run(() =>
+      handleSell.mutateAsync(cartPayloadToApi(data)).catch(() => undefined),
+    );
   };
 
   return {

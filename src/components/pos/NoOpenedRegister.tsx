@@ -40,6 +40,8 @@ import { OpenCaisseForm, type OpenCaisseFormValues } from "../forms/OpenCaisseFo
 import { Loading } from "../Loading";
 import { SessionTransactionsDialog } from "./SessionTransactionsDialog";
 import { openCaissePayloadFromForm } from "../../services/mapper/caisse";
+import { useInFlightGuard } from "../../hooks/useInFlightGuard";
+import { isApiConflict } from "../../utils/apiErrorStatus";
 import type { OpenCaisseFormOutput } from "../../services/schema/caisse";
 import {
   clearMoneyCounterCounts,
@@ -79,13 +81,21 @@ export const NoOpenedRegister = () => {
             queryClient.invalidateQueries({ queryKey: ["activeSession"] });
         },
         onError: (error) => {
+            if (isApiConflict(error)) {
+                // This User already has an open session (a second tab, a double click
+                // that got through): nothing failed, show the session instead.
+                setOpenSessionDialog(false);
+                queryClient.invalidateQueries({ queryKey: ["activeSession"] });
+                return;
+            }
             toast.error(getApiErrorMessage(error, "Erreur lors de l'ouverture"));
         },
     });
 
-    const handleOpenSession = (data: OpenCaisseFormOutput) => {
-        openSession.mutate(data);
-    };
+    // One request at a time: a double click on "Ouvrir la Caisse" must not open two sessions.
+    const submitGuard = useInFlightGuard();
+    const handleOpenSession = (data: OpenCaisseFormOutput) =>
+        submitGuard.run(() => openSession.mutateAsync(data).catch(() => undefined));
 
     const handleOpenClick = (storeId: number, cashRegisterId: number) => {
         setFormDefaults({
@@ -157,7 +167,7 @@ export const NoOpenedRegister = () => {
                     >
                         Annuler
                     </Button>
-                    <Button type="submit" form="OpenCaisseForm" variant="contained">
+                    <Button type="submit" form="OpenCaisseForm" variant="contained" disabled={submitGuard.isRunning}>
                         Ouvrir la Caisse
                     </Button>
                 </DialogActions>

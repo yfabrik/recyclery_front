@@ -47,7 +47,11 @@ export const PaymentPanel = ({
   readOnly = false,
   showSubmitButton = true,
 }: PaymentPanelProps) => {
-  const { control, setValue } = useFormContext<CartFormValues, unknown, CartSchema>();
+  const {
+    control,
+    setValue,
+    formState: { isSubmitting },
+  } = useFormContext<CartFormValues, unknown, CartSchema>();
 
   // Omit useWatch defaultValue: before mount RHF prefers it over form defaultValues.
   // The form's own (input) values: a Payment's amount is "" while its field is empty.
@@ -72,6 +76,7 @@ export const PaymentPanel = ({
     hasItems: safeCart.length > 0,
     cartTotal,
     payments: safePaymentSplits,
+    isSubmitting,
   });
 
   return (
