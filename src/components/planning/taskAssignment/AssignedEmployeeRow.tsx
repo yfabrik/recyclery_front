@@ -3,7 +3,7 @@ import { Box, Card, CardContent, IconButton, Stack, Tooltip, Typography } from "
 import type { MinuteWindow } from "@recyclerie/api/domain/timeRange";
 import { EmployeeAvatar, employeeColor, employeeName } from "../../../employee";
 import { freeWindowsForEmployee, type EmployeeInfo, type LocalRange } from "./geometry";
-import { AddRangeButton, RangeEditorRow } from "./RangeEditor";
+import { AddRangeButton, RangeEditorList } from "./RangeEditor";
 
 type AssignedEmployeeRowProps = {
   task: MinuteWindow;
@@ -11,6 +11,7 @@ type AssignedEmployeeRowProps = {
   employeeRanges: readonly LocalRange[];
   allRanges: readonly LocalRange[];
   onUpdateRange: (range: LocalRange, start: number, end: number) => void;
+  onCommitRange: (range: LocalRange) => void;
   onAddRange: (employeeId: number) => void;
   onRemoveRange: (range: LocalRange) => void;
   onRemoveEmployee: (employeeId: number) => void;
@@ -22,6 +23,7 @@ export const AssignedEmployeeRow = ({
   employeeRanges,
   allRanges,
   onUpdateRange,
+  onCommitRange,
   onAddRange,
   onRemoveRange,
   onRemoveEmployee,
@@ -53,22 +55,16 @@ export const AssignedEmployeeRow = ({
           </Tooltip>
         </Stack>
 
-        <Stack spacing={0.5} sx={{ mt: 1 }}>
-          {employeeRanges.map((range, index) => (
-            <RangeEditorRow
-              key={range.key}
-              task={task}
-              range={range}
-              position={index + 1}
-              removable={employeeRanges.length > 1}
-              color={color}
-              subject={name}
-              free={freeWindowsForEmployee(task, info, allRanges, range.key)}
-              onChange={(start, end) => onUpdateRange(range, start, end)}
-              onRemove={() => onRemoveRange(range)}
-            />
-          ))}
-        </Stack>
+        <RangeEditorList
+          task={task}
+          color={color}
+          subject={name}
+          ranges={employeeRanges}
+          freeFor={(range) => freeWindowsForEmployee(task, info, allRanges, range.key)}
+          onUpdateRange={onUpdateRange}
+          onCommitRange={onCommitRange}
+          onRemoveRange={onRemoveRange}
+        />
       </CardContent>
     </Card>
   );

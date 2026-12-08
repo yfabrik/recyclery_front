@@ -28,9 +28,8 @@ import {
   getAvailableEmployeesForTask,
   getEmployeesForTask,
   removeEmployeeFromTask,
-  updateTimeRange,
 } from "../../services/api/tasks";
-import { useRevertingWriteQueue } from "./useRevertingWriteQueue";
+import { useRangeWrites } from "./useRangeWrites";
 import { AssignedEmployeeRow } from "./taskAssignment/AssignedEmployeeRow";
 import { AvailableEmployeeRow } from "./taskAssignment/AvailableEmployeeRow";
 import { CoverageTimeline } from "./taskAssignment/CoverageTimeline";
@@ -38,9 +37,6 @@ import { TaskAssignmentDialogInfo, TaskAssignmentDialogTitle } from "./taskAssig
 import { otherLocalRangesForEmployee, toMinuteWindow, type EmployeeInfo, type LocalRange } from "./taskAssignment/geometry";
 import { AssignedColumnLegend } from "./taskAssignment/Legend";
 import { Loading } from "../Loading";
-
-/** How long to wait after the last drag tick before sending a Time range's new position. */
-const RANGE_WRITE_DEBOUNCE_MS = 400;
 
 interface TaskAssignmentDialogProps {
   open: boolean;
@@ -85,12 +81,12 @@ const TaskAssignmentDialog = ({
   // directly so a background refetch never stomps on an in-flight edit.
   const [ranges, setRanges] = useState<LocalRange[]>([]);
   const rangesRef = useRef<LocalRange[]>([]);
+  // `rangesRef` changes at once, not when React renders: a keyboard move updates and
+  // commits within the same event.
   const setRangesTracked = (updater: LocalRange[] | ((prev: LocalRange[]) => LocalRange[])) => {
-    setRanges((prev) => {
-      const next = typeof updater === "function" ? updater(prev) : updater;
-      rangesRef.current = next;
-      return next;
-    });
+    const next = typeof updater === "function" ? updater(rangesRef.current) : updater;
+    rangesRef.current = next;
+    setRanges(next);
   };
 
   const seedFromServer = (data: TaskAssignedEmployeeDto[]) => {
@@ -125,7 +121,12 @@ const TaskAssignmentDialog = ({
     await availableQuery.refetch();
     seedFromServer(result.data ?? []);
   };
-  const { writeQueue, runWrite, hasChangesRef } = useRevertingWriteQueue(revertToServer);
+  const { writeQueue, runWrite, hasChangesRef, updateRange, commitRange } = useRangeWrites({
+    rangesRef,
+    setRanges: setRangesTracked,
+    revertToServer,
+    ownerOf: (range) => ({ taskId, employeeId: range.employeeId }),
+  });
   const pendingRemovalRef = useRef<Set<string>>(new Set());
   const nextLocalId = useRef(0);
 
@@ -286,29 +287,6 @@ const TaskAssignmentDialog = ({
     enqueueDelete(range.employeeId, range.id);
   };
 
-  const updateRange = (range: LocalRange, start: number, end: number) => {
-    hasChangesRef.current = true;
-    setRangesTracked((prev) =>
-      prev.map((item) => (item.key === range.key ? { ...item, start, end } : item)),
-    );
-    writeQueue.scheduleDebounced(
-      range.key,
-      () => {
-        const current = rangesRef.current.find((item) => item.key === range.key);
-        if (!current || current.id == null) return Promise.resolve();
-        return runWrite(
-          () =>
-            updateTimeRange(taskId, current.employeeId, current.id!, {
-              start_time: minutesToTime(current.start),
-              end_time: minutesToTime(current.end),
-            }),
-          "Erreur lors de la modification de la plage horaire",
-        );
-      },
-      RANGE_WRITE_DEBOUNCE_MS,
-    );
-  };
-
   const handleClose = () => {
     void writeQueue.flush();
     if (hasChangesRef.current) onCloseWithChanges?.();
@@ -354,6 +332,7 @@ const TaskAssignmentDialog = ({
                           .sort((a, b) => a.start - b.start)}
                         allRanges={ranges}
                         onUpdateRange={updateRange}
+                        onCommitRange={commitRange}
                         onAddRange={addRange}
                         onRemoveRange={removeRange}
                         onRemoveEmployee={unassignEmployee}

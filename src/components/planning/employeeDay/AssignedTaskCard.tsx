@@ -1,6 +1,6 @@
 import { Delete } from "@mui/icons-material";
 import { Box, Card, CardContent, IconButton, Stack, Tooltip, Typography } from "@mui/material";
-import { AddRangeButton, RangeEditorRow } from "../taskAssignment/RangeEditor";
+import { AddRangeButton, RangeEditorList } from "../taskAssignment/RangeEditor";
 import { describeTaskPlace, taskMinuteWindow } from "./dayModel";
 import type { DayRange, EmployeeDayRow } from "./localDay";
 
@@ -19,6 +19,8 @@ interface AssignedTaskCardProps {
   onRemoveRange: (range: DayRange) => void;
   /** Moves a Time range; the slider only reports positions inside the allowed windows. */
   onUpdateRange: (range: DayRange, start: number, end: number) => void;
+  /** The slider was released: saves where the Time range now is. */
+  onCommitRange: (range: DayRange) => void;
 }
 
 /**
@@ -33,6 +35,7 @@ export const AssignedTaskCard = ({
   onAddRange,
   onRemoveRange,
   onUpdateRange,
+  onCommitRange,
 }: AssignedTaskCardProps) => {
   const taskWindow = taskMinuteWindow(row.task);
   // Several cards sit side by side, so the Task is part of the accessible names.
@@ -66,22 +69,16 @@ export const AssignedTaskCard = ({
             </IconButton>
           </Tooltip>
         </Stack>
-        <Stack spacing={0.5} sx={{ mt: 1 }}>
-          {row.ranges.map((range, index) => (
-            <RangeEditorRow
-              key={range.key}
-              task={taskWindow}
-              range={range}
-              position={index + 1}
-              removable={row.ranges.length > 1}
-              color={color}
-              subject={subject}
-              free={row.rangeWindows[index] ?? []}
-              onChange={(start, end) => onUpdateRange(range, start, end)}
-              onRemove={() => onRemoveRange(range)}
-            />
-          ))}
-        </Stack>
+        <RangeEditorList
+          task={taskWindow}
+          color={color}
+          subject={subject}
+          ranges={row.ranges}
+          freeFor={(_range, index) => row.rangeWindows[index] ?? []}
+          onUpdateRange={onUpdateRange}
+          onCommitRange={onCommitRange}
+          onRemoveRange={onRemoveRange}
+        />
       </CardContent>
     </Card>
   );

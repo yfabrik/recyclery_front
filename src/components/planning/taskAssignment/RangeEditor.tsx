@@ -48,11 +48,12 @@ interface RangeEditorRowProps {
   /** Where this range may sit: the allowed windows, the rest of the Task is drawn as blocked. */
   free: readonly MinuteWindow[];
   onChange: (start: number, end: number) => void;
+  onCommit: () => void;
   onRemove: () => void;
 }
 
 /** "Plage horaire N · HH:MM–HH:MM", its delete button when removable, and its slider. */
-export const RangeEditorRow = ({
+const RangeEditorRow = ({
   task,
   range,
   position,
@@ -61,6 +62,7 @@ export const RangeEditorRow = ({
   subject,
   free,
   onChange,
+  onCommit,
   onRemove,
 }: RangeEditorRowProps) => {
   const label = `plage horaire ${position}`;
@@ -86,7 +88,48 @@ export const RangeEditorRow = ({
         free={free}
         employeeName={subject}
         onChange={onChange}
+        onCommit={onCommit}
       />
     </Box>
   );
 };
+
+type RangeEditorListProps<R extends LocalRange> = Pick<RangeEditorRowProps, "task" | "color" | "subject"> & {
+  /** One Employee's ranges on the Task, earliest first. */
+  ranges: readonly R[];
+  /** Where the range at `index` may sit. */
+  freeFor: (range: R, index: number) => readonly MinuteWindow[];
+  onUpdateRange: (range: R, start: number, end: number) => void;
+  onCommitRange: (range: R) => void;
+  onRemoveRange: (range: R) => void;
+};
+
+/** One Employee's Time ranges on a Task, each deletable once there are several. */
+export const RangeEditorList = <R extends LocalRange>({
+  task,
+  color,
+  subject,
+  ranges,
+  freeFor,
+  onUpdateRange,
+  onCommitRange,
+  onRemoveRange,
+}: RangeEditorListProps<R>) => (
+  <Stack spacing={0.5} sx={{ mt: 1 }}>
+    {ranges.map((range, index) => (
+      <RangeEditorRow
+        key={range.key}
+        task={task}
+        range={range}
+        position={index + 1}
+        removable={ranges.length > 1}
+        color={color}
+        subject={subject}
+        free={freeFor(range, index)}
+        onChange={(start, end) => onUpdateRange(range, start, end)}
+        onCommit={() => onCommitRange(range)}
+        onRemove={() => onRemoveRange(range)}
+      />
+    ))}
+  </Stack>
+);

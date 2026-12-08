@@ -1,4 +1,4 @@
-import { AsyncQueuer, Debouncer } from "@tanstack/react-pacer";
+import { AsyncQueuer } from "@tanstack/react-pacer";
 
 /** A single write to persist, already capturing everything it needs to run and to recover from a rejection. */
 export type WriteTask = () => Promise<void>;
@@ -7,13 +7,15 @@ export interface TimeRangeWriteQueue {
   /** Runs after whatever is already queued, in submission order. */
   enqueue: (task: WriteTask) => void;
   /**
-   * Debounces `task` per `key`: only the latest task scheduled for that key within
-   * `wait` ms is sent, once it fires it joins the single serial queue like `enqueue`.
+   * Like `enqueue`, but while `task` waits its turn, a later one for the same `key`
+   * replaces it: only the latest is sent.
    */
-  scheduleDebounced: (key: string, task: WriteTask, wait: number) => void;
-  /** Drops a key's pending debounced write, e.g. because its range was just deleted locally. */
+  enqueueLatest: (key: string, task: WriteTask) => void;
+  /** Drops a key's waiting `enqueueLatest` write, e.g. because its range was just deleted locally. */
   cancel: (key: string) => void;
-  /** Fires every pending debounced write now, then waits for the queue to drain. */
+  /** Drops every waiting `enqueueLatest` write. */
+  cancelAll: () => void;
+  /** Resolves once everything queued so far has run. */
   flush: () => Promise<void>;
 }
 
@@ -35,33 +37,37 @@ export function createTimeRangeWriteQueue(
       onError: (error) => onTaskError?.(error),
     },
   );
-  const debouncers = new Map<string, Debouncer<(task: WriteTask) => void>>();
+  /** The latest `enqueueLatest` write of each key that has not started yet. */
+  const waiting = new Map<string, WriteTask>();
 
   const enqueue: TimeRangeWriteQueue["enqueue"] = (task) => {
     queuer.addItem(task);
   };
 
-  const scheduleDebounced: TimeRangeWriteQueue["scheduleDebounced"] = (key, task, wait) => {
-    let debouncer = debouncers.get(key);
-    if (!debouncer) {
-      debouncer = new Debouncer<(task: WriteTask) => void>((pending) => enqueue(pending), {
-        wait,
-      });
-      debouncers.set(key, debouncer);
-    } else {
-      debouncer.setOptions({ wait });
-    }
-    debouncer.maybeExecute(task);
+  const enqueueLatest: TimeRangeWriteQueue["enqueueLatest"] = (key, task) => {
+    waiting.set(key, task);
+    enqueue(async () => {
+      // Replaced by a later write, or cancelled: nothing to send in this slot.
+      if (waiting.get(key) !== task) return;
+      waiting.delete(key);
+      await task();
+    });
   };
 
   const cancel: TimeRangeWriteQueue["cancel"] = (key) => {
-    debouncers.get(key)?.cancel();
+    waiting.delete(key);
   };
 
-  const flush: TimeRangeWriteQueue["flush"] = async () => {
-    for (const debouncer of debouncers.values()) debouncer.flush();
-    await queuer.flush();
+  const cancelAll: TimeRangeWriteQueue["cancelAll"] = () => {
+    waiting.clear();
   };
 
-  return { enqueue, scheduleDebounced, cancel, flush };
+  // Not `queuer.flush()`: it runs the waiting writes all at once, and does not wait for
+  // the one already in flight.
+  const flush: TimeRangeWriteQueue["flush"] = () =>
+    new Promise((resolve) => {
+      enqueue(async () => resolve());
+    });
+
+  return { enqueue, enqueueLatest, cancel, cancelAll, flush };
 }

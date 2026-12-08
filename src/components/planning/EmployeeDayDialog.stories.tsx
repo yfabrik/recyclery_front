@@ -12,7 +12,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { EmployeeTasksDayDto } from "@recyclerie/api/responses/employeeTasks";
 import { useEffect, useState } from "react";
 import { ToastContainer } from "react-toastify";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
 import type { Employee } from "../../employee";
 import { installFakeServer, restoreAxios } from "../../stories/fakeAxios";
 import { createEmployeeDayServer, type FakeApiError, type FakeWrite } from "../../stories/fixtures/employeeDayServer";
@@ -578,8 +578,8 @@ export const RemoveTimeRange: Story = {
 };
 
 /**
- * Dragging moves the range and the day strip at once; the writes of one drag are debounced
- * into a single update of that range.
+ * Dragging moves the range and the day strip at once, but nothing is sent while the button
+ * is held, however long the pointer rests: releasing it sends one update of that range.
  */
 export const AdjustTimeRange: Story = {
   play: async ({ canvasElement, args }) => {
@@ -587,12 +587,28 @@ export const AdjustTimeRange: Story = {
     const assigned = within(await screen.findByRole("region", { name: "Tâches assignées" }));
 
     const end = await waitFor(() => thumb(screen, "Fin", 1, LEA_ON_VENTE));
-    end.focus();
-    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+    const slider = end.closest(".MuiSlider-root");
+    if (!slider) throw new Error("the thumb is not inside a slider");
+    /** The pointer over a time of day, in minutes, on that slider. */
+    const at = (minutes: number) => {
+      const { left, width, top, height } = slider.getBoundingClientRect();
+      const min = Number(end.getAttribute("min"));
+      const max = Number(end.getAttribute("max"));
+      return { button: 0, buttons: 1, clientX: left + (width * (minutes - min)) / (max - min), clientY: top + height / 2 };
+    };
 
-    await expect(assigned.getByText("Plage horaire 1 · 13:00–15:30")).toBeInTheDocument();
+    // The dialog grows in: wait for the slider to stop moving before aiming at it.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await fireEvent.mouseDown(slider, at(15 * 60));
+    await fireEvent.mouseMove(document, at(15 * 60 + 30));
+
+    await expect(await assigned.findByText("Plage horaire 1 · 13:00–15:30")).toBeInTheDocument();
     const strip = within(screen.getByRole("group", { name: "Journée de Léa Martin" }));
     await expect(strip.getByRole("img", { name: "Vente atelier · 13:00–15:30" })).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await expect(args.onWrite).not.toHaveBeenCalled();
+
+    await fireEvent.mouseUp(document, at(15 * 60 + 30));
 
     await waitFor(() => expect(args.onWrite).toHaveBeenCalledTimes(1));
     await expect(args.onWrite).toHaveBeenCalledWith({
@@ -654,8 +670,9 @@ export const DragStopsAtBlockedZone: Story = {
     await expect(assigned.getByText("Plage horaire 2 · 09:30–11:00")).toBeInTheDocument();
     await expect(assigned.getByText("Plage horaire 1 · 08:30–09:30")).toBeInTheDocument();
 
-    await waitFor(() => expect(args.onWrite).toHaveBeenCalledTimes(1));
-    await expect(args.onWrite).toHaveBeenCalledWith({
+    // One update per key that moved the range; the two presses against the zone send none.
+    await waitFor(() => expect(args.onWrite).toHaveBeenCalledTimes(2));
+    await expect(args.onWrite).toHaveBeenLastCalledWith({
       method: "PUT",
       url: "/api/tasks/1/employees/1/time-ranges/101",
       body: { start_time: "09:30", end_time: "11:00" },

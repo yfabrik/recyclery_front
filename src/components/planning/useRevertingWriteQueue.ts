@@ -45,10 +45,12 @@ export function useRevertingWriteQueue(revertToServer: () => Promise<void>) {
         onSuccess?.(result);
       } catch (error) {
         await latest.revertToServer();
+        // Positions still waiting to be saved are discarded along with local state.
+        writeQueue.cancelAll();
         toast.error(getApiErrorMessage(error, errorMessage));
       }
     },
-    [latest],
+    [latest, writeQueue],
   );
 
   return { writeQueue, runWrite, hasChangesRef };
