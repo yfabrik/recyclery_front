@@ -6,9 +6,9 @@ const TOTAL = 20.98;
 
 const button = (
   payments: Parameters<typeof getSubmitButtonState>[0]["payments"],
-  { hasItems = true, cartTotal = TOTAL } = {},
+  { hasItems = true, cartTotal = TOTAL, isSubmitting = false } = {},
 ) => {
-  const result = getSubmitButtonState({ hasItems, cartTotal, payments });
+  const result = getSubmitButtonState({ hasItems, cartTotal, payments, isSubmitting });
   return { ...result, label: normalizeMoneyText(result.label) };
 };
 
@@ -155,6 +155,14 @@ describe("getSubmitButtonState", () => {
       label: "Encaisser 20,98 € · Carte bancaire",
       disabled: false,
       color: "primary",
+    });
+  });
+
+  it("while the Sale is being recorded: disabled, same label and colour (no double click)", () => {
+    expect(button([{ method: "cash", amount: 50 }], { isSubmitting: true })).toEqual({
+      label: "Encaisser 20,98 € · Espèces",
+      disabled: true,
+      color: "success",
     });
   });
 
