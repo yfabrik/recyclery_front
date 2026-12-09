@@ -13,6 +13,7 @@ import {
   formatKg,
   labelQuantityMax,
   weightPerItemText,
+  type QuantityFieldValue,
 } from "../../services/arrivalLabelling";
 import {
   labeledItemSchema,
@@ -261,7 +262,7 @@ const ArrivalWeightShare = ({
   quantity,
 }: {
   totalKg: number;
-  quantity: unknown;
+  quantity: QuantityFieldValue;
 }) => (
   <Box
     sx={{

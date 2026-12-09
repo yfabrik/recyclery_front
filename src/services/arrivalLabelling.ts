@@ -22,6 +22,9 @@ export const formatKg = (kg: number) => kgFormat.format(kg);
 export const labelQuantityMax = (totalKg: number) =>
   Math.max(1, maxQuantityForWeight(totalKg));
 
+/** The quantity field as the form holds it: `FormNumber` leaves `""` while the input is empty. */
+export type QuantityFieldValue = LabeledItemFormValues["quantity"] | "";
+
 /**
  * The weight each Labeled item gets when `totalKg` is shared by `quantity`
  * items, as the server will write it: "4,17 kg", or "4,17 kg (dernier : 4,16 kg)"
@@ -30,9 +33,9 @@ export const labelQuantityMax = (totalKg: number) =>
  */
 export const weightPerItemText = (
   totalKg: number,
-  quantity: unknown,
+  quantity: QuantityFieldValue,
 ): string | null => {
-  if (typeof quantity !== "number") return null;
+  if (quantity === undefined || quantity === "") return null;
   let weights: number[];
   try {
     weights = splitArrivalWeight(totalKg, quantity);
