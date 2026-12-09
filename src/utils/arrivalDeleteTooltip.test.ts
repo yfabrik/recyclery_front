@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   arrivalDeleteTooltip,
-  DELETE_WINDOW_PASSED_TOOLTIP,
+  ARRIVAL_NOT_DELETABLE_TOOLTIP,
   LABELLED_ARRIVAL_DELETE_TOOLTIP,
 } from "./arrivalDeleteTooltip";
 
@@ -18,9 +18,9 @@ describe("arrivalDeleteTooltip", () => {
     ).toBe(LABELLED_ARRIVAL_DELETE_TOOLTIP);
   });
 
-  it("says the delete window has passed for an unlabelled arrival", () => {
+  it("says the window has passed or the arrival is someone else's when unlabelled", () => {
     expect(
       arrivalDeleteTooltip({ is_deletable: false, labeled_item_count: 0 }),
-    ).toBe(DELETE_WINDOW_PASSED_TOOLTIP);
+    ).toBe(ARRIVAL_NOT_DELETABLE_TOOLTIP);
   });
 });
