@@ -12,7 +12,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Creates a labeled item with condition, location, and optional auto-print. Weight/price prompts use category defaults.",
+          "Creates a labeled item with condition and optional auto-print. Weight/price prompts use category defaults.",
       },
     },
   },
@@ -37,7 +37,6 @@ export const Prefilled: Story = {
       weight: 0.3,
       price: 2,
       condition_state: "good",
-      location: "Rayon A3",
       description: "Roman policier",
     },
   },

@@ -53,7 +53,6 @@ export const LabeledItemForm = ({
       weight: 0,
       price: 0,
       condition_state: "excellent" as const,
-      location: "",
       description: "",
       quantity: 1,
       ...defaultValues ?? {},
@@ -199,17 +198,6 @@ export const LabeledItemForm = ({
                 </MenuItem>
               ))}
             </FormSelect>
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 6 }}>
-            <FormInput
-              control={form.control}
-              name="location"
-              label="Emplacement"
-              extra={{
-                placeholder: "Ex: Rayon A, Étagère 2",
-              }}
-            />
           </Grid>
 
           <Grid size={{ xs: 12 }}>

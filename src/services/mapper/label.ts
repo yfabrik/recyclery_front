@@ -28,7 +28,6 @@ export function labeledItemToFormValues(
     price: item.price,
     condition_state: item.condition_state,
     description: item.description ?? "",
-    location: "",
   };
 }
 
@@ -43,7 +42,6 @@ export const labeledItemPayloadFromForm = (
     price: data.price,
     description: emptyToNull(data.description),
     condition_state: data.condition_state,
-    location: emptyToNull(data.location),
     quantity: data.quantity,
   } satisfies LabeledItemDataInput;
 };
