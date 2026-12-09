@@ -28,7 +28,7 @@ import { LabelArrivalDialog } from "./LabelArrivalDialog";
  * an "Étiqueter" button until it is labelled.
  */
 export const ArrivalsOfTheDay = () => {
-  const [target, setTarget] = useState<ArrivalListItemDto | null>(null);
+  const [arrivalToLabel, setArrivalToLabel] = useState<ArrivalListItemDto | null>(null);
 
   // Under ["arrivals", "today"], so saving an arrival refreshes it too.
   const arrivals = useQuery({
@@ -58,13 +58,13 @@ export const ArrivalsOfTheDay = () => {
               <ArrivalOfTheDayRow
                 key={arrival.id}
                 arrival={arrival}
-                onLabel={setTarget}
+                onLabel={setArrivalToLabel}
               />
             ))}
           </TableBody>
         </Table>
       )}
-      <LabelArrivalDialog arrival={target} onClose={() => setTarget(null)} />
+      <LabelArrivalDialog arrival={arrivalToLabel} onClose={() => setArrivalToLabel(null)} />
     </Paper>
   );
 };
