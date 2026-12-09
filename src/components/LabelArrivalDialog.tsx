@@ -6,13 +6,13 @@ import {
   DialogTitle,
 } from "@mui/material";
 import type { ArrivalListItemDto } from "@recyclerie/api/responses/arrivals";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "react-toastify";
 import { useInFlightGuard } from "../hooks/useInFlightGuard";
+import { useLabeledItemCategories } from "../hooks/useLabeledItemCategories";
 import { labelFormDefaults } from "../services/arrivalLabelling";
 import { labelArrival } from "../services/api/arrival";
-import { fetchCategories } from "../services/api/categories";
 import { labelArrivalPayloadFromForm } from "../services/mapper/label";
 import type { LabeledItemFormOutput } from "../services/schema/item";
 import { isApiConflict } from "../utils/apiErrorStatus";
@@ -48,18 +48,7 @@ export const LabelArrivalDialog = ({
   const submitGuard = useInFlightGuard();
 
   // Labeled items use the sales Categories, as on the Labels page.
-  const categories = useQuery({
-    queryKey: [
-      "categories",
-      { only_category: true, include: ["category"], sell: true },
-    ],
-    queryFn: () =>
-      fetchCategories({
-        only_category: true,
-        include: ["category"],
-        sell: true,
-      }).then((response) => response.data.data),
-  });
+  const categories = useLabeledItemCategories();
 
   const label = useMutation({
     mutationFn: ({

@@ -36,6 +36,7 @@ import {
 } from "@mui/material";
 import { useMemo, useState } from "react";
 import { toast } from "react-toastify";
+import { useLabeledItemCategories } from "../hooks/useLabeledItemCategories";
 import { useQueryErrorToast } from "../hooks/useQueryErrorToast";
 import {
   getApiErrorMessage,
@@ -86,7 +87,6 @@ import type { LabeledItemWithSaleModel } from "../interfaces/Models";
 import { TransactionDetailsDialog } from "../components/transactions/TransactionDetailsDialog";
 import { labelRowActions, type LabelRowAction } from "../utils/labelRowActions";
 import { attachPrintCategories } from "../utils/labelPrintItems";
-import { fetchCategories as fcat } from "../services/api/categories";
 import {
   createLabeledItem,
   deleteLabeledItem,
@@ -175,16 +175,7 @@ const Labels = () => {
     },
   })
 
-  const categories = useQuery({
-    queryKey: [
-      "categories",
-      { only_category: true, include: ["category"], sell: true },
-    ],
-    queryFn: () =>
-      fcat({ only_category: true, include: ["category"], sell: true }).then(
-        (response) => response.data.data,
-      ),
-  });
+  const categories = useLabeledItemCategories();
 
   const addItem = useMutation({
     mutationFn: (data: LabeledItemFormOutput) =>
