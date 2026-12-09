@@ -189,10 +189,13 @@ export const getCashSessionBalance = (expected: number, counted: number) => {
   };
 };
 
-export const formatWeight = (amount: number) => {
+/** A weight in kg ("12,5 kg"); `fractionDigits` fixes the decimals ("12,50 kg" for 2). */
+export const formatWeight = (amount: number, fractionDigits?: number) => {
   return new Intl.NumberFormat("fr-FR", {
     style: "unit",
     unit: "kilogram",
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
   }).format(amount || 0);
 };
 

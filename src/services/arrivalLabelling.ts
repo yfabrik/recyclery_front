@@ -6,17 +6,11 @@ import type { ArrivalListItemDto } from "@recyclerie/api/responses/arrivals";
 import type { CategoryModel } from "../interfaces/Models";
 import type { ArrivalQuery } from "./api/arrival";
 import { toIsoDate } from "./dateService";
+import { formatWeight } from "./cartService";
 import type { LabeledItemFormValues } from "./schema/item";
 
-const kgFormat = new Intl.NumberFormat("fr-FR", {
-  style: "unit",
-  unit: "kilogram",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-
 /** A weight to the hundredth, as the labelling dialog shows it ("12,50 kg"). */
-export const formatKg = (kg: number) => kgFormat.format(kg);
+export const formatKg = (kg: number) => formatWeight(kg, 2);
 
 /** How many Labeled items an Arrival of `totalKg` can be labelled into (at least 1, so the field stays usable). */
 export const labelQuantityMax = (totalKg: number) =>
