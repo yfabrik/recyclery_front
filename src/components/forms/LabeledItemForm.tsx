@@ -12,7 +12,7 @@ import type { CategoryModel } from "../../interfaces/Models";
 import {
   formatKg,
   labelQuantityMax,
-  weightPerItemText,
+  labeledItemWeightText,
   type QuantityFieldValue,
 } from "../../services/arrivalLabelling";
 import {
@@ -277,7 +277,7 @@ const ArrivalWeightShare = ({
     <Box>
       <Typography variant="body2">Arrivage {formatKg(totalKg)}</Typography>
       <Typography variant="body2" fontWeight="bold">
-        Poids par article {weightPerItemText(totalKg, quantity) ?? "—"}
+        Poids par article {labeledItemWeightText(totalKg, quantity) ?? "—"}
       </Typography>
     </Box>
   </Box>

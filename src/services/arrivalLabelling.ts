@@ -25,7 +25,7 @@ export type QuantityFieldValue = LabeledItemFormValues["quantity"] | "";
  * when the last item takes a different remainder. `null` while the quantity
  * cannot be split (empty, not whole, above the maximum).
  */
-export const weightPerItemText = (
+export const labeledItemWeightText = (
   totalKg: number,
   quantity: QuantityFieldValue,
 ): string | null => {

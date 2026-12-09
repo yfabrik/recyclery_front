@@ -6,32 +6,32 @@ import {
   isLabelledArrival,
   labelFormDefaults,
   labelQuantityMax,
-  weightPerItemText,
+  labeledItemWeightText,
 } from "./arrivalLabelling";
 
 // Intl puts a no-break space before the unit; compare on plain spaces.
 const plain = (text: string | null) => text?.replace(/\s/g, " ") ?? null;
 
-describe("weightPerItemText", () => {
+describe("labeledItemWeightText", () => {
   it("shows one weight when the split is even", () => {
-    expect(plain(weightPerItemText(12, 3))).toBe("4,00 kg");
-    expect(plain(weightPerItemText(12.5, 1))).toBe("12,50 kg");
+    expect(plain(labeledItemWeightText(12, 3))).toBe("4,00 kg");
+    expect(plain(labeledItemWeightText(12.5, 1))).toBe("12,50 kg");
   });
 
   it("shows the last item's weight when it takes a different remainder", () => {
-    expect(plain(weightPerItemText(12.5, 3))).toBe("4,17 kg (dernier : 4,16 kg)");
+    expect(plain(labeledItemWeightText(12.5, 3))).toBe("4,17 kg (dernier : 4,16 kg)");
   });
 
   it("follows the quantity", () => {
-    expect(plain(weightPerItemText(10, 2))).toBe("5,00 kg");
-    expect(plain(weightPerItemText(10, 4))).toBe("2,50 kg");
+    expect(plain(labeledItemWeightText(10, 2))).toBe("5,00 kg");
+    expect(plain(labeledItemWeightText(10, 4))).toBe("2,50 kg");
   });
 
   it("is null while the quantity cannot be split", () => {
-    expect(weightPerItemText(12.5, "")).toBeNull();
-    expect(weightPerItemText(12.5, 0)).toBeNull();
-    expect(weightPerItemText(12.5, 2.5)).toBeNull();
-    expect(weightPerItemText(0.05, 6)).toBeNull();
+    expect(labeledItemWeightText(12.5, "")).toBeNull();
+    expect(labeledItemWeightText(12.5, 0)).toBeNull();
+    expect(labeledItemWeightText(12.5, 2.5)).toBeNull();
+    expect(labeledItemWeightText(0.05, 6)).toBeNull();
   });
 });
 
