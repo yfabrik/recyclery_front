@@ -31,7 +31,7 @@ import { StatCard } from "./StatCard";
 import { ArrivalHistoryExport } from "./ArrivalHistoryExport";
 import type { ArrivalModel, CategoryModel } from "../interfaces/Models";
 import type { ArrivalListItemDto } from "@recyclerie/api/responses/arrivals";
-import { arrivalDeleteTooltip } from "./arrivalDeleteTooltip";
+import { arrivalDeleteTooltip } from "../utils/arrivalDeleteTooltip";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { muiPageCount } from "../services/api/pagination";
 import { formatWeight } from "../services/cartService";
