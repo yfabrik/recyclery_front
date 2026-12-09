@@ -13,7 +13,7 @@ import axiosInstance from "./axios";
 // export type { WasteBody as WastePayload, ListWasteQuery as WasteFilter };
 
 export const getWastes = (
-  filters?: ListWasteQueryInput,
+  filters?: ListWasteQueryInput & { page?: number },
 ): Promise<AxiosResponse<ListWasteResponse>> =>
   axiosInstance.get<ListWasteResponse>("/api/waste-disposals", { params: filters });
 

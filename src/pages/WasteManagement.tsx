@@ -18,6 +18,7 @@ import {
   DialogTitle,
   Grid,
   IconButton,
+  Pagination,
   Paper,
   Table,
   TableBody,
@@ -48,6 +49,7 @@ import {
 import { fetchCategories as fcat } from "../services/api/categories";
 import { getEcoOrganisms } from "../services/api/ecoOrganism";
 import { useUrlFilters } from "../hooks/useUrlFilters";
+import { muiPageCount } from "../services/api/pagination";
 import {
   createWaste,
   deleteWaste,
@@ -75,19 +77,11 @@ const WasteManagement = () => {
   const [editingDisposalId, setEditingDisposalId] = useState<WasteModel["id"] | null>(null);
   const [formDefaults, setFormDefaults] = useState<Partial<WasteFormValues> | null>(null);
 
-
-  // // États pour la pagination
-  // const [pagination, setPagination] = useState({
-  //   page: 1,
-  //   limit: 20,
-  //   total: 0,
-  //   totalPages: 0,
-  // });
-
   const defaults = useMemo(() => getWasteFilterFormDefaults(), []);
-  const { filters, setFilters } = useUrlFilters({
+  const { filters, setFilters, page, setPage } = useUrlFilters({
     schema: wasteFilterFormSchema,
     defaults,
+    withPage: true,
   });
   const query = useMemo(() => toWasteQuery(filters), [filters]);
 
@@ -111,8 +105,8 @@ const WasteManagement = () => {
   })
 
   const disposals = useQuery({
-    queryKey: ["disposals", query],
-    queryFn: () => getWastes(query).then(response => response.data.data),
+    queryKey: ["disposals", query, page],
+    queryFn: () => getWastes({ ...query, page }).then(response => response.data),
     placeholderData: keepPreviousData
   })
 
@@ -290,7 +284,7 @@ const WasteManagement = () => {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {disposals.data?.map((disposal) => (
+                {disposals.data?.data.map((disposal) => (
                   <TableRow key={disposal.id}>
                     <TableCell>
                       <Typography variant="body2" fontWeight="bold">
@@ -353,6 +347,16 @@ const WasteManagement = () => {
               </TableBody>
             </Table>
           </TableContainer>
+          {disposals.data && (
+            <Box sx={{ display: "flex", justifyContent: "center", padding: 1 }}>
+              <Pagination
+                count={muiPageCount(disposals.data.pagination)}
+                color="primary"
+                page={page}
+                onChange={(_e, val) => setPage(val)}
+              />
+            </Box>
+          )}
         </Loading>
       </Paper>
       {/* Dialogue de création/modification */}
