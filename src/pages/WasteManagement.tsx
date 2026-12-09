@@ -104,9 +104,16 @@ const WasteManagement = () => {
     queryFn: () => getEcoOrganisms({ active: true }).then(response => response.data.data)
   })
 
-  const disposals = useQuery({
+  const {
+    data: { disposals, pagination } = { disposals: [], pagination: undefined },
+    isLoading: disposalsLoading,
+  } = useQuery({
     queryKey: ["disposals", query, page],
-    queryFn: () => getWastes({ ...query, page }).then(response => response.data),
+    queryFn: () =>
+      getWastes({ ...query, page }).then(response => ({
+        disposals: response.data.data,
+        pagination: response.data.pagination,
+      })),
     placeholderData: keepPreviousData
   })
 
@@ -262,7 +269,7 @@ const WasteManagement = () => {
       </Paper>
       {/* Table des sorties de déchets */}
       <Paper>
-        <Loading isLoading={disposals.isLoading}>
+        <Loading isLoading={disposalsLoading}>
           <TableContainer>
             <Table>
               <TableHead>
@@ -278,7 +285,7 @@ const WasteManagement = () => {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {disposals.data?.data.map((disposal) => (
+                {disposals.map((disposal) => (
                   <TableRow key={disposal.id}>
                     <TableCell>
                       <Typography variant="body2" fontWeight="bold">
@@ -341,10 +348,10 @@ const WasteManagement = () => {
               </TableBody>
             </Table>
           </TableContainer>
-          {disposals.data && (
+          {pagination && (
             <Box sx={{ display: "flex", justifyContent: "center", padding: 1 }}>
               <Pagination
-                count={muiPageCount(disposals.data.pagination)}
+                count={muiPageCount(pagination)}
                 color="primary"
                 page={page}
                 onChange={(_e, val) => setPage(val)}
