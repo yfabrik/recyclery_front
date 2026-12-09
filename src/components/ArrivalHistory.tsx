@@ -23,12 +23,15 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import { Business, Delete, Scale } from "@mui/icons-material";
 import { StatCard } from "./StatCard";
 import { ArrivalHistoryExport } from "./ArrivalHistoryExport";
 import type { ArrivalModel, CategoryModel } from "../interfaces/Models";
+import type { ArrivalListItemDto } from "@recyclerie/api/responses/arrivals";
+import { arrivalDeleteTooltip } from "./arrivalDeleteTooltip";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { muiPageCount } from "../services/api/pagination";
 import { formatWeight } from "../services/cartService";
@@ -37,20 +40,18 @@ import {
   getArrivalSourceLabel,
   getArrivalSourceType,
 } from "../constants/arrivalSourceTypes";
-import { dayjs, formatDate, now } from "../services/dateService";
+import { formatDate, now } from "../services/dateService";
 import { toast } from "react-toastify";
 import {
   getApiErrorMessage,
   getApiSuccessMessage,
 } from "../utils/apiToastMessage";
-import { useAuth } from "../contexts/AuthContext";
 
 interface ArrivalHistoryProps {
   categories: CategoryModel[];
 }
 
 export const ArrivalHistory = ({ categories }: ArrivalHistoryProps) => {
-  const { user } = useAuth();
   const defaults = useMemo(() => getArrivalFilterFormDefaults(), []);
   const { filters, setFilters, page, setPage } = useUrlFilters({
     schema: arrivalFilterFormSchema,
@@ -102,8 +103,11 @@ export const ArrivalHistory = ({ categories }: ArrivalHistoryProps) => {
       queryclient.invalidateQueries({ queryKey: ["arrivals", query, page] });
       queryclient.invalidateQueries({ queryKey: ["arrivalCategoryStats"] });
     },
-    onError: (error) =>
-      toast.error(getApiErrorMessage(error, "Erreur lors de la suppression")),
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error, "Erreur lors de la suppression"));
+      // A refusal (e.g. 409 labelled arrival) means the list is stale.
+      queryclient.invalidateQueries({ queryKey: ["arrivals", query, page] });
+    },
   });
   const onDelete = (id: number) => {
     if (!window.confirm("supprimer l'arrivage ?")) return;
@@ -181,7 +185,7 @@ export const ArrivalHistory = ({ categories }: ArrivalHistoryProps) => {
                   </TableCell>
                 </TableRow>
               ) : (
-                arrivals.arrivals.map((arrival: ArrivalModel) => (
+                arrivals.arrivals.map((arrival: ArrivalListItemDto) => (
                   <TableRow key={arrival.id}>
                     <TableCell>
                       <Typography variant="body2" fontWeight="bold">
@@ -234,17 +238,18 @@ export const ArrivalHistory = ({ categories }: ArrivalHistoryProps) => {
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      {dayjs(arrival.createdAt).add(30, "minute").isAfter(now()) &&
-                        arrival.processed_by === user?.id && (
-                          
+                      <Tooltip title={arrivalDeleteTooltip(arrival) ?? ""}>
+                        <span>
                           <IconButton
+                            aria-label="supprimer l'arrivage"
                             onClick={() => onDelete(arrival.id)}
                             color="error"
+                            disabled={!arrival.is_deletable}
                           >
                             <Delete />
                           </IconButton>
-                          
-                        )}
+                        </span>
+                      </Tooltip>
                     </TableCell>
                   </TableRow>
                 ))
