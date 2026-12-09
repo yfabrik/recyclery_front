@@ -1,3 +1,4 @@
+import { MAX_LABEL_QUANTITY } from "@recyclerie/api/domain/arrivalWeightSplit";
 import { z } from "zod";
 import { LABELED_ITEM_CONDITION_VALUES } from "../../constants/labeledItemConditions";
 import type { CategoryModel } from "../../interfaces/Models";
@@ -38,12 +39,23 @@ export const itemCoreFieldsSchema = (categories: CategoryModel[]) =>
 
 export type ItemCoreFields = z.infer<ReturnType<typeof itemCoreFieldsSchema>>;
 
-export const labeledItemSchema = (categories: CategoryModel[]) =>
+/**
+ * `maxQuantity` caps how many items one submit creates: `MAX_LABEL_QUANTITY`
+ * on the Labels page, less when labelling a light Arrival (no item under 0.01 kg).
+ */
+export const labeledItemSchema = (
+  categories: CategoryModel[],
+  maxQuantity: number = MAX_LABEL_QUANTITY,
+) =>
   itemCoreObjectSchema
     .extend({
       condition_state: z.enum(LABELED_ITEM_CONDITION_VALUES),
-      location: z.string(),
-      quantity: z.number().int().positive().max(100).default(1),
+      quantity: z
+        .number()
+        .int()
+        .positive()
+        .max(maxQuantity, `${maxQuantity} articles au plus`)
+        .default(1),
     })
     .superRefine(withCategorySubcategoryRefine(categories));
 

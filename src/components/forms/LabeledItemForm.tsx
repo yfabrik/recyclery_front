@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Euro, Scale } from "@mui/icons-material";
-import { Grid, MenuItem } from "@mui/material";
+import { Box, Grid, MenuItem, Typography } from "@mui/material";
+import { MAX_LABEL_QUANTITY } from "@recyclerie/api/domain/arrivalWeightSplit";
 import { useForm } from "react-hook-form";
 import {
   LABELED_ITEM_CONDITIONS,
@@ -8,6 +9,11 @@ import {
 import { useCategoryItemDefaults } from "../../hooks/useCategoryItemDefaults";
 import { createPromptNumericValue } from "../../hooks/useSetNumericValue";
 import type { CategoryModel } from "../../interfaces/Models";
+import {
+  formatKg,
+  labelQuantityMax,
+  weightPerItemText,
+} from "../../services/arrivalLabelling";
 import {
   labeledItemSchema,
   type LabeledItemFormOutput,
@@ -29,6 +35,12 @@ type FormValues = LabeledItemFormValues;
 interface LabeledFormProps extends BaseFormProps<FormValues, LabeledItemFormOutput> {
   categories: CategoryModel[];
   showQuantity?: boolean;
+  /**
+   * Labelling an Arrival: its total weight. The weight then cannot be typed nor
+   * set by Category defaults; the form shows the total and each item's share,
+   * and caps the quantity so no item weighs under 0.01 kg.
+   */
+  arrivalWeight?: number;
 }
 
 export const LabeledItemForm = ({
@@ -37,7 +49,9 @@ export const LabeledItemForm = ({
   defaultValues,
   categories,
   showQuantity = false,
+  arrivalWeight,
 }: LabeledFormProps) => {
+  const fromArrival = arrivalWeight !== undefined;
   const { prompt, PromptDialog } = usePrompt();
 
   // RHF `useForm<Values, Ctx, Output>` + Zod `z.input` vs `z.infer` mismatch:
@@ -56,11 +70,18 @@ export const LabeledItemForm = ({
       description: "",
       quantity: 1,
       ...defaultValues ?? {},
+      ...(fromArrival ? { weight: arrivalWeight } : {}),
     },
-    resolver: zodResolver(labeledItemSchema(categories)),
+    resolver: zodResolver(
+      labeledItemSchema(
+        categories,
+        fromArrival ? labelQuantityMax(arrivalWeight) : undefined,
+      ),
+    ),
   });
   const categoryId = form.watch("category_id");
   const subcategoryId = form.watch("subcategory_id");
+  const quantity = form.watch("quantity");
 
   useCategoryItemDefaults({
     form,
@@ -70,6 +91,7 @@ export const LabeledItemForm = ({
     skipWhenPrefilled: true,
     prefilledPrice: defaultValues?.price as number|undefined,
     prefilledWeight: defaultValues?.weight as number|undefined,
+    applyWeight: !fromArrival,
     onDefaults: (ctx) => {
       console.log(ctx);
     },
@@ -115,6 +137,14 @@ export const LabeledItemForm = ({
             categoryEmptyOption={{ value: "", label: "Aucune" }}
           />
 
+          {fromArrival ? (
+            <Grid size={{ xs: 12, md: 6 }}>
+              <ArrivalWeightShare
+                totalKg={arrivalWeight}
+                quantity={quantity}
+              />
+            </Grid>
+          ) : (
           <Grid size={{ xs: 12, md: 6 }}>
             <FormNumber
               // hideSpinners={true}
@@ -143,6 +173,7 @@ export const LabeledItemForm = ({
               }}
             />
           </Grid>
+          )}
 
           <Grid size={{ xs: 12, md: 6 }}>
             <FormNumber
@@ -179,7 +210,12 @@ export const LabeledItemForm = ({
                 label="Quantité"
                 extra={{
                   slotProps: {
-                    htmlInput: { min: 1, max: 100 },
+                    htmlInput: {
+                      min: 1,
+                      max: fromArrival
+                        ? labelQuantityMax(arrivalWeight)
+                        : MAX_LABEL_QUANTITY,
+                    },
                   },
                 }}
               />
@@ -218,3 +254,30 @@ export const LabeledItemForm = ({
     </>
   );
 };
+
+/** Read-only weight when labelling an Arrival: its total, and what each item gets. */
+const ArrivalWeightShare = ({
+  totalKg,
+  quantity,
+}: {
+  totalKg: number;
+  quantity: unknown;
+}) => (
+  <Box
+    sx={{
+      display: "flex",
+      gap: 1,
+      p: 1.5,
+      borderRadius: 1,
+      backgroundColor: "#f8f9fa",
+    }}
+  >
+    <Scale sx={{ color: "text.secondary" }} />
+    <Box>
+      <Typography variant="body2">Arrivage {formatKg(totalKg)}</Typography>
+      <Typography variant="body2" fontWeight="bold">
+        Poids par article {weightPerItemText(totalKg, quantity) ?? "—"}
+      </Typography>
+    </Box>
+  </Box>
+);
