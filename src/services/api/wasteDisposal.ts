@@ -5,7 +5,11 @@ import type {
   UpdateWasteResponse,
   WasteStatsResponse,
 } from "@recyclerie/api/responses/waste";
-import type { ListWasteQueryInput, WasteBodyInput } from "@recyclerie/api/schemas/waste";
+import type {
+  ListWasteQueryInput,
+  WasteBodyInput,
+  WasteStatsQueryInput,
+} from "@recyclerie/api/schemas/waste";
 import type { AxiosResponse } from "axios";
 import type { WasteModel } from "../../interfaces/Models";
 import axiosInstance from "./axios";
@@ -18,7 +22,7 @@ export const getWastes = (
   axiosInstance.get<ListWasteResponse>("/api/waste-disposals", { params: filters });
 
 export const getWasteStats = (
-  filters?: ListWasteQueryInput,
+  filters: WasteStatsQueryInput,
 ): Promise<AxiosResponse<WasteStatsResponse>> =>
   axiosInstance.get<WasteStatsResponse>("/api/waste-disposals/stats/summary", {
     params: filters,

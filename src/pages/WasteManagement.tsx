@@ -110,13 +110,8 @@ const WasteManagement = () => {
     placeholderData: keepPreviousData
   })
 
-  const totalStats = useQuery({
-    queryKey: ["wasteStats", "total"],
-    queryFn: () => getWasteStats().then(response => response.data.data)
-  })
-
-  const filteredStats = useQuery({
-    queryKey: ["wasteStats", "filtered", query],
+  const stats = useQuery({
+    queryKey: ["wasteStats", query],
     queryFn: () => getWasteStats(query).then(response => response.data.data),
     placeholderData: keepPreviousData
   })
@@ -243,14 +238,13 @@ const WasteManagement = () => {
         </Button>
       </Box>
       {/* Statistiques */}
-      <Loading isLoading={totalStats.isLoading || filteredStats.isLoading}>
+      <Loading isLoading={stats.isLoading}>
         <Grid container spacing={3} sx={{ mb: 4 }}>
           {statCards.map(({ key, title, icon, color, format }) => (
             <Grid key={key} size={{ xs: 12, sm: 6, md: 3 }}>
               <StatCard
                 title={title}
-                value={format(filteredStats.data?.[key])}
-                subtitle={`Total : ${format(totalStats.data?.[key])}`}
+                value={format(stats.data?.[key])}
                 icon={icon}
                 color={color}
               />
