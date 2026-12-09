@@ -1,4 +1,7 @@
-import type { LabeledItemDataInput } from "@recyclerie/api/schemas/items";
+import type {
+  LabelArrivalDataInput,
+  LabeledItemDataInput,
+} from "@recyclerie/api/schemas/items";
 import type { LabeledItemModel } from "../../interfaces/Models";
 import type { LabeledItemQuery } from "../api/labeledItems";
 import type {
@@ -44,6 +47,17 @@ export const labeledItemPayloadFromForm = (
     condition_state: data.condition_state,
     quantity: data.quantity,
   } satisfies LabeledItemDataInput;
+};
+
+/**
+ * Body of `POST /arrivals/:id/labeled-items`: the form without its weight,
+ * which the server splits from the Arrival's.
+ */
+export const labelArrivalPayloadFromForm = (
+  data: LabeledItemFormOutput,
+): LabelArrivalDataInput => {
+  const { weight: _weight, ...payload } = labeledItemPayloadFromForm(data);
+  return payload satisfies LabelArrivalDataInput;
 };
 
 /** Manual POS item — same core shaping; promotion stays for cart, not labeled API. */

@@ -85,6 +85,7 @@ import {
 import type { LabeledItemWithSaleModel } from "../interfaces/Models";
 import { TransactionDetailsDialog } from "../components/transactions/TransactionDetailsDialog";
 import { labelRowActions, type LabelRowAction } from "../utils/labelRowActions";
+import { attachPrintCategories } from "../utils/labelPrintItems";
 import { fetchCategories as fcat } from "../services/api/categories";
 import {
   createLabeledItem,
@@ -226,23 +227,7 @@ const Labels = () => {
     if (autoPrint && data.data.data) {
       const payload = data.data.data;
       const items = Array.isArray(payload) ? payload : [payload];
-      for (const item of items) {
-        if (!item.category && item.category_id && categories.data) {
-          const cat = categories.data.find((c) => c.id === item.category_id);
-          if (cat) item.category = cat;
-        }
-        if (
-          item.subcategory_id != null &&
-          !item.subcategory &&
-          item.category?.subcategories
-        ) {
-          const sub = item.category.subcategories.find(
-            (c) => c.id === item.subcategory_id,
-          );
-          if (sub) item.subcategory = sub;
-        }
-      }
-      triggerPrintLabel(items);
+      triggerPrintLabel(attachPrintCategories(items, categories.data));
     }
     toast.success(
       getApiSuccessMessage(

@@ -9,6 +9,8 @@ import type {
   ArrivalCategoryStatsFilter,
   ArrivalFilter,
 } from "@recyclerie/api/schemas/arrivals";
+import type { LabelArrivalResponse } from "@recyclerie/api/responses/items";
+import type { LabelArrivalDataInput } from "@recyclerie/api/schemas/items";
 import type { AxiosResponse } from "axios";
 import axiosInstance from "./axios";
 import type { ArrivalModel } from "../../interfaces/Models";
@@ -51,3 +53,18 @@ export const deleteArrival = (
   id: ArrivalModel["id"],
 ): Promise<AxiosResponse<DeleteArrivalResponse>> =>
   axiosInstance.delete<DeleteArrivalResponse>(`/api/arrivals/${id}`);
+
+/**
+ * Labels an Arrival in one go: creates its Labeled items (the server splits the
+ * Arrival's weight among them) and returns them with their Category, ready to print.
+ * 409 when the Arrival is already labelled.
+ */
+export const labelArrival = (
+  id: ArrivalModel["id"],
+  data: LabelArrivalDataInput,
+): Promise<AxiosResponse<LabelArrivalResponse>> =>
+  axiosInstance.post<LabelArrivalResponse>(
+    `/api/arrivals/${id}/labeled-items`,
+    data,
+    { params: { include: "category.subcategories" } },
+  );
