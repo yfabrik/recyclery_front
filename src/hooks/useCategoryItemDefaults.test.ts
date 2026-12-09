@@ -18,7 +18,7 @@ const base = {
   subcategoryId: "",
   priceDirty: false,
   weightDirty: false,
-};
+} satisfies Parameters<typeof categoryItemDefaults>[0];
 
 describe("categoryItemDefaults", () => {
   it("gives the Category's price and weight (Labels page)", () => {
