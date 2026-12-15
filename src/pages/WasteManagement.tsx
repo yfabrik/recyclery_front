@@ -18,6 +18,7 @@ import {
   DialogTitle,
   Grid,
   IconButton,
+  Pagination,
   Paper,
   Table,
   TableBody,
@@ -48,6 +49,7 @@ import {
 import { fetchCategories as fcat } from "../services/api/categories";
 import { getEcoOrganisms } from "../services/api/ecoOrganism";
 import { useUrlFilters } from "../hooks/useUrlFilters";
+import { muiPageCount } from "../services/api/pagination";
 import {
   createWaste,
   deleteWaste,
@@ -75,19 +77,11 @@ const WasteManagement = () => {
   const [editingDisposalId, setEditingDisposalId] = useState<WasteModel["id"] | null>(null);
   const [formDefaults, setFormDefaults] = useState<Partial<WasteFormValues> | null>(null);
 
-
-  // // États pour la pagination
-  // const [pagination, setPagination] = useState({
-  //   page: 1,
-  //   limit: 20,
-  //   total: 0,
-  //   totalPages: 0,
-  // });
-
   const defaults = useMemo(() => getWasteFilterFormDefaults(), []);
-  const { filters, setFilters } = useUrlFilters({
+  const { filters, setFilters, page, setPage } = useUrlFilters({
     schema: wasteFilterFormSchema,
     defaults,
+    withPage: true,
   });
   const query = useMemo(() => toWasteQuery(filters), [filters]);
 
@@ -110,19 +104,21 @@ const WasteManagement = () => {
     queryFn: () => getEcoOrganisms({ active: true }).then(response => response.data.data)
   })
 
-  const disposals = useQuery({
-    queryKey: ["disposals", query],
-    queryFn: () => getWastes(query).then(response => response.data.data),
+  const {
+    data: { disposals, pagination } = { disposals: [], pagination: undefined },
+    isLoading: disposalsLoading,
+  } = useQuery({
+    queryKey: ["disposals", query, page],
+    queryFn: () =>
+      getWastes({ ...query, page }).then(response => ({
+        disposals: response.data.data,
+        pagination: response.data.pagination,
+      })),
     placeholderData: keepPreviousData
   })
 
-  const totalStats = useQuery({
-    queryKey: ["wasteStats", "total"],
-    queryFn: () => getWasteStats().then(response => response.data.data)
-  })
-
-  const filteredStats = useQuery({
-    queryKey: ["wasteStats", "filtered", query],
+  const stats = useQuery({
+    queryKey: ["wasteStats", query],
     queryFn: () => getWasteStats(query).then(response => response.data.data),
     placeholderData: keepPreviousData
   })
@@ -249,14 +245,13 @@ const WasteManagement = () => {
         </Button>
       </Box>
       {/* Statistiques */}
-      <Loading isLoading={totalStats.isLoading || filteredStats.isLoading}>
+      <Loading isLoading={stats.isLoading}>
         <Grid container spacing={3} sx={{ mb: 4 }}>
           {statCards.map(({ key, title, icon, color, format }) => (
             <Grid key={key} size={{ xs: 12, sm: 6, md: 3 }}>
               <StatCard
                 title={title}
-                value={format(filteredStats.data?.[key])}
-                subtitle={`Total : ${format(totalStats.data?.[key])}`}
+                value={format(stats.data?.[key])}
                 icon={icon}
                 color={color}
               />
@@ -274,7 +269,7 @@ const WasteManagement = () => {
       </Paper>
       {/* Table des sorties de déchets */}
       <Paper>
-        <Loading isLoading={disposals.isLoading}>
+        <Loading isLoading={disposalsLoading}>
           <TableContainer>
             <Table>
               <TableHead>
@@ -290,7 +285,7 @@ const WasteManagement = () => {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {disposals.data?.map((disposal) => (
+                {disposals.map((disposal) => (
                   <TableRow key={disposal.id}>
                     <TableCell>
                       <Typography variant="body2" fontWeight="bold">
@@ -353,6 +348,16 @@ const WasteManagement = () => {
               </TableBody>
             </Table>
           </TableContainer>
+          {pagination && (
+            <Box sx={{ display: "flex", justifyContent: "center", padding: 1 }}>
+              <Pagination
+                count={muiPageCount(pagination)}
+                color="primary"
+                page={page}
+                onChange={(_e, val) => setPage(val)}
+              />
+            </Box>
+          )}
         </Loading>
       </Paper>
       {/* Dialogue de création/modification */}
