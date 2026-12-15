@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, fireEvent, screen, userEvent, waitFor } from "storybook/test";
 
 import { usePrompt } from "./Prompt";
 import { Button, Box, Typography } from "@mui/material";
@@ -47,6 +48,8 @@ interface PromptStoryProps {
   defaultValue: string;
   mode: "numeric" | "money";
   unit: string;
+  /** Money mode only: expected total of a Cash session being closed. */
+  valueToReach?: number;
 }
 
 function PromptStoryComponent({
@@ -54,15 +57,17 @@ function PromptStoryComponent({
   defaultValue,
   mode,
   unit,
+  valueToReach,
 }: PromptStoryProps) {
   const { prompt, PromptDialog } = usePrompt();
   const [result, setResult] = useState<string | null>(null);
 
   const handleClick = async () => {
-    const value = await prompt(message, defaultValue, {
-      mode,
-      unit,
-    });
+    const value = await prompt(
+      message,
+      defaultValue,
+      mode === "money" ? { mode, unit, valueToReach } : { mode, unit },
+    );
 
     if (value !== null) {
       setResult(value);
@@ -157,6 +162,30 @@ export const MoneyCounter: Story = {
     defaultValue: "0",
     mode: "money",
     unit: "€",
+  },
+};
+
+/** Counting at close: the header says what is missing or in excess. */
+export const ClosingCount: Story = {
+  args: {
+    message: "Montant en caisse",
+    mode: "money",
+    unit: "€",
+    valueToReach: 50,
+  },
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Open prompt" }));
+    await expect(await screen.findByText("Manquant : 50,00 €")).toBeInTheDocument();
+
+    // Inputs follow the denominations, smallest first: the 12th is the 50 € note.
+    const fiftyEuroNotes = screen.getAllByRole("spinbutton")[11];
+    fireEvent.change(fiftyEuroNotes, { target: { value: "1" } });
+    await waitFor(() =>
+      expect(screen.queryByText(/Manquant|En trop/)).not.toBeInTheDocument(),
+    );
+
+    fireEvent.change(fiftyEuroNotes, { target: { value: "2" } });
+    await expect(await screen.findByText("En trop : 50,00 €")).toBeInTheDocument();
   },
 };
 

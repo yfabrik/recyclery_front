@@ -25,7 +25,7 @@ import {
   Euro,
   Remove,
 } from "@mui/icons-material";
-import { formatCurrency } from "../services/cartService";
+import { formatCurrency, getCashSessionBalance } from "../services/cartService";
 import {
   clearMoneyCounterCounts,
   readMoneyCounterCounts,
@@ -685,6 +685,11 @@ const MoneyCounterPrompt = ({
   const coinsTotal = getTotalByType("coin");
   const billsTotal = getTotalByType("bill");
   const total = parseFloat(value || "0");
+  // Only the closing count has an expected total to compare against.
+  const balance =
+    valueToReach === undefined
+      ? undefined
+      : getCashSessionBalance(valueToReach, total);
 
   return (
     <Box sx={{ minWidth: 280, maxHeight: "70vh", overflow: "auto" }}>
@@ -706,7 +711,26 @@ const MoneyCounterPrompt = ({
           {formatCurrency(coinsTotal)} en pièces + {formatCurrency(billsTotal)}{" "}
           en billets
         </Typography>
-        {valueToReach && <Chip label={`à atteindre:${valueToReach}€`} size="small" color={valueToReach != parseFloat(value) ? "warning" : "success"} />}
+        {balance && (
+          <Stack direction="row" spacing={1} sx={{ justifyContent: "center", mt: 0.5 }}>
+            <Chip
+              label={`à atteindre:${valueToReach}€`}
+              size="small"
+              color={balance.isBalanced ? "success" : "warning"}
+            />
+            {!balance.isBalanced && (
+              <Chip
+                label={
+                  balance.differenceDisplay > 0
+                    ? `Manquant : ${formatCurrency(balance.differenceDisplay)}`
+                    : `En trop : ${formatCurrency(-balance.differenceDisplay)}`
+                }
+                size="small"
+                color={balance.differenceDisplay > 0 ? "error" : "warning"}
+              />
+            )}
+          </Stack>
+        )}
       </Box>
 
       <Grid container spacing={1}>
