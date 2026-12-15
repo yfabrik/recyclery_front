@@ -2,14 +2,15 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { AuthProvider } from "../contexts/AuthContext";
-import type { ArrivalModel } from "../interfaces/Models";
+import type { ArrivalWithLabelStateDto } from "@recyclerie/api/responses/arrivals";
 import axiosInstance from "../services/api/axios";
 import { mockCategories } from "../stories/fixtures/categories";
 import { ArrivalHistory } from "./ArrivalHistory";
 
 const nowIso = new Date().toISOString();
+const twoHoursAgoIso = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
 
-const mockArrivals: ArrivalModel[] = [
+const mockArrivals: ArrivalWithLabelStateDto[] = [
   {
     id: 1,
     createdAt: nowIso,
@@ -25,6 +26,8 @@ const mockArrivals: ArrivalModel[] = [
     notes: "",
     status: "received",
     processed_by: 1,
+    labeled_item_count: 0,
+    is_deletable: true,
     categorie: {
       id: 1,
       name: "Vêtements",
@@ -61,9 +64,42 @@ const mockArrivals: ArrivalModel[] = [
     notes: "",
     status: "received",
     processed_by: 1,
+    labeled_item_count: 3,
+    is_deletable: false,
     categorie: {
       id: 2,
       name: "Livres",
+      description: null,
+      icon: null,
+      parent_id: null,
+    },
+    User: {
+      id: 1,
+      username: "marie",
+      email: "marie@recyclerie.fr",
+      role: "employee",
+    },
+  },
+  {
+    id: 3,
+    createdAt: twoHoursAgoIso,
+    updatedAt: twoHoursAgoIso,
+    category_id: 1,
+    subcategory_id: null,
+    weight: 12,
+    arrival_date: twoHoursAgoIso,
+    arrival_time: "08:45",
+    source_type: "apport",
+    collection_point_id: null,
+    source_details: "",
+    notes: "",
+    status: "received",
+    processed_by: 1,
+    labeled_item_count: 0,
+    is_deletable: false,
+    categorie: {
+      id: 1,
+      name: "Vêtements",
       description: null,
       icon: null,
       parent_id: null,
@@ -144,7 +180,8 @@ const meta = {
     layout: "padded",
     docs: {
       description: {
-        component: "Arrival history table with ArrivalFilterForm and pagination.",
+        component:
+          "Arrival history table with ArrivalFilterForm and pagination. Row 1 is deletable, row 2 is a labelled arrival (delete disabled, tooltip asks to delete its items first), row 3 is past the delete window.",
       },
     },
   },

@@ -36,6 +36,7 @@ import {
 } from "@mui/material";
 import { useMemo, useState } from "react";
 import { toast } from "react-toastify";
+import { useLabeledItemCategories } from "../hooks/useLabeledItemCategories";
 import { useQueryErrorToast } from "../hooks/useQueryErrorToast";
 import {
   getApiErrorMessage,
@@ -85,7 +86,7 @@ import {
 import type { LabeledItemWithSaleModel } from "../interfaces/Models";
 import { TransactionDetailsDialog } from "../components/transactions/TransactionDetailsDialog";
 import { labelRowActions, type LabelRowAction } from "../utils/labelRowActions";
-import { fetchCategories as fcat } from "../services/api/categories";
+import { attachPrintCategories } from "../utils/labelPrintItems";
 import {
   createLabeledItem,
   deleteLabeledItem,
@@ -174,16 +175,7 @@ const Labels = () => {
     },
   })
 
-  const categories = useQuery({
-    queryKey: [
-      "categories",
-      { only_category: true, include: ["category"], sell: true },
-    ],
-    queryFn: () =>
-      fcat({ only_category: true, include: ["category"], sell: true }).then(
-        (response) => response.data.data,
-      ),
-  });
+  const categories = useLabeledItemCategories();
 
   const addItem = useMutation({
     mutationFn: (data: LabeledItemFormOutput) =>
@@ -226,23 +218,7 @@ const Labels = () => {
     if (autoPrint && data.data.data) {
       const payload = data.data.data;
       const items = Array.isArray(payload) ? payload : [payload];
-      for (const item of items) {
-        if (!item.category && item.category_id && categories.data) {
-          const cat = categories.data.find((c) => c.id === item.category_id);
-          if (cat) item.category = cat;
-        }
-        if (
-          item.subcategory_id != null &&
-          !item.subcategory &&
-          item.category?.subcategories
-        ) {
-          const sub = item.category.subcategories.find(
-            (c) => c.id === item.subcategory_id,
-          );
-          if (sub) item.subcategory = sub;
-        }
-      }
-      triggerPrintLabel(items);
+      triggerPrintLabel(attachPrintCategories(items, categories.data));
     }
     toast.success(
       getApiSuccessMessage(

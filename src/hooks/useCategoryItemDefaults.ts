@@ -1,25 +1,30 @@
 import { useEffect } from "react";
-import type {
-  FieldValues,
-  Path,
-  PathValue,
-  UseFormReturn,
-} from "react-hook-form";
 import type { CategoryModel } from "../interfaces/Models";
+import type { LabeledItemFormValues } from "../services/schema/item";
 
-type CategoryDefaultsForm<TFieldValues extends FieldValues> = Pick<
-  UseFormReturn<TFieldValues>,
-  "getFieldState" | "setValue"
->;
+type CategoryId = LabeledItemFormValues["category_id"];
+type SubcategoryId = LabeledItemFormValues["subcategory_id"];
 
-type UseCategoryItemDefaultsOptions<TFieldValues extends FieldValues> = {
-  form: CategoryDefaultsForm<TFieldValues>;
+/**
+ * The part of a react-hook-form `form` the hook uses, narrowed to the two
+ * fields it fills. Any form whose `price` and `weight` accept a number fits
+ * (Labels page, labelling dialog, manual POS item), with no `Path` cast.
+ */
+type CategoryDefaultsForm = {
+  getFieldState: (name: "price" | "weight") => { isDirty: boolean };
+  setValue: (name: "price" | "weight", value: number) => void;
+};
+
+type UseCategoryItemDefaultsOptions = {
+  form: CategoryDefaultsForm;
   categories: CategoryModel[];
-  categoryId: unknown;
-  subcategoryId: unknown;
+  categoryId: CategoryId;
+  subcategoryId: SubcategoryId;
   skipWhenPrefilled?: boolean;
   prefilledPrice?: number;
   prefilledWeight?: number;
+  /** `false` leaves the weight alone (it comes from elsewhere, e.g. an Arrival). Default `true`. */
+  applyWeight?: boolean;
   onDefaults?: (ctx: {
     category: CategoryModel | undefined;
     subcategory: CategoryModel | undefined;
@@ -27,7 +32,44 @@ type UseCategoryItemDefaultsOptions<TFieldValues extends FieldValues> = {
   }) => void;
 };
 
-export const useCategoryItemDefaults = <TFieldValues extends FieldValues>({
+/**
+ * The values the chosen Category (or its Subcategory, which wins) gives an
+ * item's price and weight. A field is left `undefined` when the user already
+ * changed it (`dirty`), and the weight also when `applyWeight` is false.
+ * `null` when no Category is chosen.
+ */
+export const categoryItemDefaults = ({
+  categories,
+  categoryId,
+  subcategoryId,
+  priceDirty,
+  weightDirty,
+  applyWeight = true,
+}: {
+  categories: CategoryModel[];
+  categoryId: CategoryId;
+  subcategoryId: SubcategoryId;
+  priceDirty: boolean;
+  weightDirty: boolean;
+  applyWeight?: boolean;
+}) => {
+  const category = categories.find((c) => c.id === categoryId);
+  const subcategory = category?.subcategories?.find(
+    (c) => c.id === subcategoryId,
+  );
+  const source = subcategory ?? category;
+  if (!source) return null;
+  return {
+    category,
+    subcategory,
+    source,
+    price: priceDirty ? undefined : (source.defaultPrice ?? 0),
+    weight:
+      weightDirty || !applyWeight ? undefined : (source.defaultWeight ?? 0),
+  };
+};
+
+export const useCategoryItemDefaults = ({
   form,
   categories,
   categoryId,
@@ -35,40 +77,28 @@ export const useCategoryItemDefaults = <TFieldValues extends FieldValues>({
   skipWhenPrefilled = false,
   prefilledPrice,
   prefilledWeight,
+  applyWeight = true,
   onDefaults,
-}: UseCategoryItemDefaultsOptions<TFieldValues>) => {
+}: UseCategoryItemDefaultsOptions) => {
   useEffect(() => {
     if (skipWhenPrefilled && prefilledPrice && prefilledWeight) {
       return;
     }
 
-    const priceField = "price" as Path<TFieldValues>;
-    const weightField = "weight" as Path<TFieldValues>;
+    const defaults = categoryItemDefaults({
+      categories,
+      categoryId,
+      subcategoryId,
+      priceDirty: form.getFieldState("price").isDirty,
+      weightDirty: form.getFieldState("weight").isDirty,
+      applyWeight,
+    });
+    if (!defaults) return;
 
-    const priceState = form.getFieldState(priceField);
-    const weightState = form.getFieldState(weightField);
+    if (defaults.price !== undefined) form.setValue("price", defaults.price);
+    if (defaults.weight !== undefined) form.setValue("weight", defaults.weight);
 
-    const category = categories.find((c) => c.id == categoryId);
-    const subcategory = category?.subcategories?.find(
-      (c) => c.id == subcategoryId,
-    );
-    const source = subcategory ?? category;
-    if (!source) return;
-
-    if (!priceState.isDirty) {
-      form.setValue(
-        priceField,
-        (source.defaultPrice ?? 0) as PathValue<TFieldValues, Path<TFieldValues>>,
-      );
-    }
-    if (!weightState.isDirty) {
-      form.setValue(
-        weightField,
-        (source.defaultWeight ?? 0) as PathValue<TFieldValues, Path<TFieldValues>>,
-      );
-    }
-
-    onDefaults?.({ category, subcategory, source });
+    onDefaults?.(defaults);
   }, [
     categoryId,
     subcategoryId,
@@ -77,6 +107,7 @@ export const useCategoryItemDefaults = <TFieldValues extends FieldValues>({
     skipWhenPrefilled,
     prefilledPrice,
     prefilledWeight,
+    applyWeight,
     onDefaults,
   ]);
 };

@@ -1,5 +1,6 @@
 import { Chip, Box, Grid, Paper, Typography, Divider } from "@mui/material";
 import { ArrivalForm, type ArrivalFormOutput } from "./forms/ArrivalForm";
+import { ArrivalsOfTheDay } from "./ArrivalsOfTheDay";
 import { createArrival, getArrivals } from "../services/api/arrival";
 import { formatWeight } from "../services/cartService";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -158,6 +159,7 @@ export const ArrivalAdd = ({
             </Box>
           </Box>
         </Paper>
+        <ArrivalsOfTheDay />
       </Grid>
     </Grid>
   );

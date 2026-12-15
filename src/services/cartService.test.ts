@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GiB, KiB, MiB } from "../stories/fixtures/bytes";
 import { normalizeMoneyText } from "../stories/matchCurrency";
-import { formatBytes } from "./cartService";
+import { formatBytes, formatWeight } from "./cartService";
 
 // Intl puts a no-break space (U+00A0 or U+202F) between the number and the unit;
 // `normalizeMoneyText` turns it into a plain space.
@@ -39,5 +39,19 @@ describe("formatBytes", () => {
 
   it("stays in gigabytes past 1 024 of them", () => {
     expect(normalizeMoneyText(formatBytes(2048 * GiB))).toBe("2 048 Go");
+  });
+});
+
+describe("formatWeight", () => {
+  // Intl puts a no-break space before the unit; compare on plain spaces.
+  const plain = (text: string) => text.replace(/\s/g, " ");
+
+  it("keeps the decimals it needs by default", () => {
+    expect(plain(formatWeight(12.5))).toBe("12,5 kg");
+  });
+
+  it("fixes the decimals when asked", () => {
+    expect(plain(formatWeight(12.5, 2))).toBe("12,50 kg");
+    expect(plain(formatWeight(4.166, 2))).toBe("4,17 kg");
   });
 });
