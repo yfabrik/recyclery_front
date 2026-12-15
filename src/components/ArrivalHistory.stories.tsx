@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { AuthProvider } from "../contexts/AuthContext";
-import type { ArrivalListItemDto } from "@recyclerie/api/responses/arrivals";
+import type { ArrivalWithLabelStateDto } from "@recyclerie/api/responses/arrivals";
 import axiosInstance from "../services/api/axios";
 import { mockCategories } from "../stories/fixtures/categories";
 import { ArrivalHistory } from "./ArrivalHistory";
@@ -10,7 +10,7 @@ import { ArrivalHistory } from "./ArrivalHistory";
 const nowIso = new Date().toISOString();
 const twoHoursAgoIso = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
 
-const mockArrivals: ArrivalListItemDto[] = [
+const mockArrivals: ArrivalWithLabelStateDto[] = [
   {
     id: 1,
     createdAt: nowIso,

@@ -30,7 +30,7 @@ import { Business, Delete, Scale } from "@mui/icons-material";
 import { StatCard } from "./StatCard";
 import { ArrivalHistoryExport } from "./ArrivalHistoryExport";
 import type { ArrivalModel, CategoryModel } from "../interfaces/Models";
-import type { ArrivalListItemDto } from "@recyclerie/api/responses/arrivals";
+import type { ArrivalWithLabelStateDto } from "@recyclerie/api/responses/arrivals";
 import { arrivalDeleteTooltip } from "../utils/arrivalDeleteTooltip";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { muiPageCount } from "../services/api/pagination";
@@ -185,7 +185,7 @@ export const ArrivalHistory = ({ categories }: ArrivalHistoryProps) => {
                   </TableCell>
                 </TableRow>
               ) : (
-                arrivals.arrivals.map((arrival: ArrivalListItemDto) => (
+                arrivals.arrivals.map((arrival: ArrivalWithLabelStateDto) => (
                   <TableRow key={arrival.id}>
                     <TableCell>
                       <Typography variant="body2" fontWeight="bold">

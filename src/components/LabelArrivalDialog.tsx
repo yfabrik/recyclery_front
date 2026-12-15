@@ -5,7 +5,7 @@ import {
   DialogContent,
   DialogTitle,
 } from "@mui/material";
-import type { ArrivalListItemDto } from "@recyclerie/api/responses/arrivals";
+import type { ArrivalWithLabelStateDto } from "@recyclerie/api/responses/arrivals";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "react-toastify";
@@ -30,7 +30,7 @@ const FORM_ID = "labelArrivalForm";
 
 interface LabelArrivalDialogProps {
   /** The Arrival to label; `null` keeps the dialog closed. */
-  arrival: ArrivalListItemDto | null;
+  arrival: ArrivalWithLabelStateDto | null;
   onClose: () => void;
 }
 
@@ -55,7 +55,7 @@ export const LabelArrivalDialog = ({
       id,
       data,
     }: {
-      id: ArrivalListItemDto["id"];
+      id: ArrivalWithLabelStateDto["id"];
       data: LabeledItemFormOutput;
     }) => labelArrival(id, labelArrivalPayloadFromForm(data)),
     onSuccess: (response) => {

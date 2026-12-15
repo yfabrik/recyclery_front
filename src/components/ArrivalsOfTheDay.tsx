@@ -9,7 +9,7 @@ import {
   TableRow,
   Typography,
 } from "@mui/material";
-import type { ArrivalListItemDto } from "@recyclerie/api/responses/arrivals";
+import type { ArrivalWithLabelStateDto } from "@recyclerie/api/responses/arrivals";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { getArrivalSourceLabel } from "../constants/arrivalSourceTypes";
@@ -28,7 +28,7 @@ import { LabelArrivalDialog } from "./LabelArrivalDialog";
  * an "Étiqueter" button until it is labelled.
  */
 export const ArrivalsOfTheDay = () => {
-  const [arrivalToLabel, setArrivalToLabel] = useState<ArrivalListItemDto | null>(null);
+  const [arrivalToLabel, setArrivalToLabel] = useState<ArrivalWithLabelStateDto | null>(null);
 
   // Under ["arrivals", "today"], so saving an arrival refreshes it too.
   const arrivals = useQuery({
@@ -73,8 +73,8 @@ const ArrivalOfTheDayRow = ({
   arrival,
   onLabel,
 }: {
-  arrival: ArrivalListItemDto;
-  onLabel: (arrival: ArrivalListItemDto) => void;
+  arrival: ArrivalWithLabelStateDto;
+  onLabel: (arrival: ArrivalWithLabelStateDto) => void;
 }) => {
   const labelled = isLabelledArrival(arrival);
   const category = [arrival.categorie?.name, arrival.subcategorie?.name]

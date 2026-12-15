@@ -2,7 +2,7 @@ import {
   maxQuantityForWeight,
   splitArrivalWeight,
 } from "@recyclerie/api/domain/arrivalWeightSplit";
-import type { ArrivalListItemDto } from "@recyclerie/api/responses/arrivals";
+import type { ArrivalWithLabelStateDto } from "@recyclerie/api/responses/arrivals";
 import type { CategoryModel } from "../interfaces/Models";
 import type { ArrivalQuery } from "./api/arrival";
 import { toIsoDate } from "./dateService";
@@ -53,7 +53,7 @@ export const arrivalsOfTheDayQuery = (now: Date): ArrivalQuery => {
 };
 
 /** A Labelled arrival has at least one linked Labeled item and cannot be labelled again. */
-export const isLabelledArrival = (arrival: Pick<ArrivalListItemDto, "labeled_item_count">) =>
+export const isLabelledArrival = (arrival: Pick<ArrivalWithLabelStateDto, "labeled_item_count">) =>
   arrival.labeled_item_count > 0;
 
 /**
@@ -63,7 +63,7 @@ export const isLabelledArrival = (arrival: Pick<ArrivalListItemDto, "labeled_ite
  * left out so the chosen Category's default fills it.
  */
 export const labelFormDefaults = (
-  arrival: Pick<ArrivalListItemDto, "category_id" | "subcategory_id">,
+  arrival: Pick<ArrivalWithLabelStateDto, "category_id" | "subcategory_id">,
   sellCategories: CategoryModel[],
 ): Pick<LabeledItemFormValues, "category_id" | "subcategory_id"> => {
   const category = sellCategories.find((c) => c.id === arrival.category_id);

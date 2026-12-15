@@ -1,4 +1,4 @@
-import type { ArrivalListItemDto } from "@recyclerie/api/responses/arrivals";
+import type { ArrivalWithLabelStateDto } from "@recyclerie/api/responses/arrivals";
 import { isLabelledArrival } from "../services/arrivalLabelling";
 
 export const LABELLED_ARRIVAL_DELETE_TOOLTIP =
@@ -9,7 +9,7 @@ export const ARRIVAL_NOT_DELETABLE_TOOLTIP =
 
 /** Tooltip of the delete button: why it is disabled, or null when it is enabled. */
 export const arrivalDeleteTooltip = (
-  arrival: Pick<ArrivalListItemDto, "is_deletable" | "labeled_item_count">,
+  arrival: Pick<ArrivalWithLabelStateDto, "is_deletable" | "labeled_item_count">,
 ): string | null => {
   if (arrival.is_deletable) return null;
   if (isLabelledArrival(arrival)) return LABELLED_ARRIVAL_DELETE_TOOLTIP;
