@@ -59,12 +59,12 @@ const meta = {
     docs: {
       description: {
         component:
-          "Weekly employee presence grid (morning / afternoon / all day) for a selected store.",
+          "Weekly employee presence grid (morning / afternoon / all day) for the selected stores.",
       },
     },
   },
   args: {
-    selectedStore: mockStores[0],
+    selectedStores: [mockStores[0]],
     onShowMissingEmployees: () => {},
     isLoading: false,
     employeesByDay: emptyEmployeesByDay(),
@@ -89,6 +89,18 @@ export const Populated: Story = {
       schedule["3"].allDay = [mockEmployee(3, "Sophie", "Bernard")];
       return schedule;
     })(),
+  },
+};
+
+/** Two Stores picked in the filter: the header lists both. */
+export const SeveralStores: Story = {
+  args: { selectedStores: mockStores },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const names = mockStores.map((store) => store.name).join(", ");
+
+    await expect(canvas.getByText(`Magasins sélectionnés: ${names}`)).toBeInTheDocument();
+    await expect(canvas.getByText("Aucun employé trouvé pour ces magasins")).toBeInTheDocument();
   },
 };
 

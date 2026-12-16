@@ -24,7 +24,7 @@ function defineTaskStatuses<const T extends readonly TaskStatus[]>(
   return statuses;
 }
 
-export const TASK_STATUSES = defineTaskStatuses([
+const TASK_STATUSES = defineTaskStatuses([
   {
     value: "new",
     label: "Nouveau",

@@ -7,10 +7,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { isoDateSchema, isoDateTimeSchema, isoTimeSchema } from "@recyclerie/api/primitives/zod";
 import type { EmployeeDto } from "@recyclerie/api/responses/employees";
 import type { EmployeeWorkdayDto } from "@recyclerie/api/responses/employeeWorkdays";
+import type { TaskDto } from "@recyclerie/api/responses/tasks";
 import { useEffect, useState } from "react";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { apiError, installFakeServer, ok, restoreAxios } from "../stories/fakeAxios";
-import { EMPLOYEES, karimDay } from "../stories/fixtures/employeeDay";
+import { EMPLOYEES, karimDay, makeTask } from "../stories/fixtures/employeeDay";
 import { mockStores } from "../stories/fixtures/stores";
 import { getWeekRangeFromDate, WEEKDAYS_MONDAY_FIRST } from "../services/dateService";
 import Planning from "./Planning";
@@ -50,6 +51,21 @@ const STORES = [
   { ...nord, employees: [karim] },
 ];
 
+/** A sale of `store` on the Monday of the current week, the week the page opens on. */
+const mondaySale = (id: number, name: string, store: "centre" | "nord"): TaskDto => {
+  const monday = getWeekRangeFromDate(new Date()).date_from;
+  const at = (time: string) => isoDateTimeSchema("date").parse(`${monday}T${time}:00.000Z`);
+  return {
+    ...makeTask({ id, name, from: [9], to: [12], store }),
+    category: "vente",
+    scheduled_date: at("00:00"),
+    start_time: at("08:00"),
+    end_time: at("11:00"),
+  };
+};
+
+const SALES = [mondaySale(1, "Vente du centre", "centre"), mondaySale(2, "Vente du nord", "nord")];
+
 interface StoryWrapperProps {
   /** Called with the query params of every `GET /api/tasks` (the page's own Task list). */
   onTasksRequest: (params: unknown) => void;
@@ -68,7 +84,7 @@ function StoryWrapper({ onTasksRequest, onEmployeeTasksRequest }: StoryWrapperPr
         if (url === "/api/vacations") return ok([]);
         if (url === "/api/tasks") {
           onTasksRequest(config?.params);
-          return ok([]);
+          return ok(SALES);
         }
         const employeeTasks = /^\/api\/employees\/(\d+)\/tasks$/.exec(url);
         if (employeeTasks) {
@@ -105,9 +121,9 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 /**
- * Open Karim's day, filter the page on his second Store, open it again: both requests carry
- * the displayed week's Monday as `date_from == date_to` and nothing else, whereas the page's
- * own Task list did start asking for that Store.
+ * Filter the page on the second Store, then on both: the page's own Task list and presence
+ * header follow the selection. The Employee day dialog does not: it carries the displayed
+ * week's Monday as `date_from == date_to` and nothing else, with or without a filter.
  */
 export const StoreFilterDoesNotChangeTheDayRequest: Story = {
   play: async ({ canvasElement, args }) => {
@@ -116,25 +132,66 @@ export const StoreFilterDoesNotChangeTheDayRequest: Story = {
     const monday = getWeekRangeFromDate(new Date()).date_from;
     const dayRequest = { date_from: monday, date_to: monday };
     const karimButtons = () => canvas.findAllByRole("button", { name: /^Voir les tâches de Karim Benali le / });
+    const leaButtons = () => canvas.queryAllByRole("button", { name: /^Voir les tâches de Léa Martin le / });
     const dialog = () => within(body.getByRole("dialog"));
+    const closeDialog = async () => {
+      await userEvent.click(dialog().getByRole("button", { name: "Fermer" }));
+      await waitFor(() => expect(body.queryByRole("dialog")).not.toBeInTheDocument());
+    };
+    const toggleStore = async (name: string) => {
+      await userEvent.click(canvas.getAllByRole("combobox")[0]);
+      await userEvent.click(await body.findByRole("option", { name }));
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(body.queryByRole("listbox")).not.toBeInTheDocument());
+    };
 
-    // 1. No Store filter: open Karim's Monday.
+    // 1. No Store filter: both Stores' Tasks show. Open Karim's Monday.
+    await expect(await canvas.findByText("Vente du centre")).toBeInTheDocument();
+    await expect(canvas.getByText("Vente du nord")).toBeInTheDocument();
     await userEvent.click((await karimButtons())[0]);
     await expect(await dialog().findByRole("heading", { name: "Tâches assignées (1)" })).toBeInTheDocument();
     await expect(args.onEmployeeTasksRequest).toHaveBeenNthCalledWith(1, dayRequest);
-    await userEvent.click(dialog().getByRole("button", { name: "Fermer" }));
-    await waitFor(() => expect(body.queryByRole("dialog")).not.toBeInTheDocument());
+    await closeDialog();
 
-    // 2. Filter the page on the second Store: its own Task list now asks for it.
-    await userEvent.click(canvas.getAllByRole("combobox")[0]);
-    await userEvent.click(await body.findByRole("option", { name: nord.name }));
-    await waitFor(() =>
-      expect(args.onTasksRequest).toHaveBeenCalledWith(expect.objectContaining({ store_id: nord.id })),
-    );
+    // 2. Second Store only: the first Store's Task and its only Employee leave the page.
+    await toggleStore(nord.name);
+    await expect(canvas.queryByText("Vente du centre")).not.toBeInTheDocument();
+    await expect(canvas.getByText("Vente du nord")).toBeInTheDocument();
+    await expect(leaButtons()).toHaveLength(0);
 
     // 3. Karim is still on that Store's header: open Monday again. Same bare request.
     await userEvent.click((await karimButtons())[0]);
     await expect(await dialog().findByRole("heading", { name: "Tâches assignées (1)" })).toBeInTheDocument();
     await waitFor(() => expect(args.onEmployeeTasksRequest).toHaveBeenNthCalledWith(2, dayRequest));
+    await closeDialog();
+
+    // 4. Both Stores: everything is back, and the header names the two.
+    await toggleStore(centre.name);
+    await expect(canvas.getByText("Vente du centre")).toBeInTheDocument();
+    await expect(canvas.getByText("Vente du nord")).toBeInTheDocument();
+    await expect(leaButtons().length).toBeGreaterThan(0);
+    await expect(
+      canvas.getByText(`Magasins sélectionnés: ${centre.name}, ${nord.name}`),
+    ).toBeInTheDocument();
+    await expect(canvas.getByRole("link", { name: "Imprimer la semaine" })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/&store_id=2&store_id=1$/),
+    );
+  },
+};
+
+/** Switching views changes nothing above the view selector, so it stays where it was. */
+export const ViewSelectorStaysInPlace: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findAllByRole("button", { name: /^Voir les tâches de Léa Martin le / });
+    const selectorTop = () =>
+      canvas.getByRole("group", { name: "Mode d'affichage" }).getBoundingClientRect().top + window.scrollY;
+    const inWeekView = selectorTop();
+
+    for (const name of ["Calendrier", "Jour", "Semaine"]) {
+      await userEvent.click(canvas.getByRole("button", { name }));
+      await expect(selectorTop()).toBe(inWeekView);
+    }
   },
 };

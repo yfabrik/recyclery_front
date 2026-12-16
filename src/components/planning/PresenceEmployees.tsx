@@ -66,7 +66,7 @@ type VacationEmployeeIdsByDay = Readonly<
 >;
 
 interface EmployeePresenceScheduleProps {
-  selectedStore: StoreModel | null;
+  selectedStores: StoreModel[];
   onShowMissingEmployees: () => void;
   isLoading: boolean;
   employeesByDay: EmployeeScheduleByWeek;
@@ -91,7 +91,7 @@ type SelectEmployee = (employee: EmployeeModel, date: IsoDate) => void;
  * Main component displaying employee presence schedule by day of the week
  */
 export const EmployeePresenceSchedule = ({
-  selectedStore,
+  selectedStores,
   onShowMissingEmployees,
   isLoading,
   employeesByDay,
@@ -105,7 +105,7 @@ export const EmployeePresenceSchedule = ({
       <Card sx={{ bgcolor: "#f8f9fa", border: "2px solid #e0e0e0" }}>
         <CardContent>
           <EmployeePresenceHeader
-            selectedStore={selectedStore}
+            selectedStores={selectedStores}
             onShowMissingEmployees={onShowMissingEmployees}
           />
 
@@ -115,7 +115,7 @@ export const EmployeePresenceSchedule = ({
             <WeeklyScheduleGrid
               employeesByDay={employeesByDay}
               vacationEmployeeIdsByDay={vacationEmployeeIdsByDay}
-              selectedStore={selectedStore}
+              selectedStores={selectedStores}
               weekStart={weekStart}
               onSelectEmployee={onSelectEmployee}
               markersByDay={markersByDay}
@@ -132,12 +132,18 @@ export const EmployeePresenceSchedule = ({
 // ============================================================================
 
 interface EmployeePresenceHeaderProps {
-  selectedStore: StoreModel | null;
+  selectedStores: StoreModel[];
   onShowMissingEmployees: () => void;
 }
 
+const selectedStoresLabel = (stores: StoreModel[]) => {
+  if (stores.length === 0) return "Tous les magasins";
+  const title = stores.length > 1 ? "Magasins sélectionnés" : "Magasin sélectionné";
+  return `${title}: ${stores.map((store) => store.name).join(", ")}`;
+};
+
 const EmployeePresenceHeader = ({
-  selectedStore,
+  selectedStores,
   onShowMissingEmployees,
 }: EmployeePresenceHeaderProps) => {
   return (
@@ -159,9 +165,7 @@ const EmployeePresenceHeader = ({
             Planning des Employés par Jour
           </Typography>
           <Typography variant="body2" sx={{ color: "#666", mt: 0.5 }}>
-            {selectedStore
-              ? `Magasin sélectionné: ${selectedStore?.name}`
-              : "Tous les magasins"}
+            {selectedStoresLabel(selectedStores)}
           </Typography>
         </Box>
       </Box>
@@ -205,7 +209,7 @@ const EmployeePresenceLoader = () => {
 interface WeeklyScheduleGridProps {
   employeesByDay: EmployeeScheduleByWeek;
   vacationEmployeeIdsByDay: VacationEmployeeIdsByDay;
-  selectedStore: StoreModel | null;
+  selectedStores: StoreModel[];
   weekStart: IsoDate;
   onSelectEmployee: SelectEmployee;
   markersByDay: MarkersByDay;
@@ -214,7 +218,7 @@ interface WeeklyScheduleGridProps {
 const WeeklyScheduleGrid = ({
   employeesByDay,
   vacationEmployeeIdsByDay,
-  selectedStore,
+  selectedStores,
   weekStart,
   onSelectEmployee,
   markersByDay,
@@ -230,10 +234,14 @@ const WeeklyScheduleGrid = ({
       day.allDay.length > 0,
   );
 
-  if (!hasEmployees && selectedStore) {
+  if (!hasEmployees && selectedStores.length > 0) {
     return (
       <EmptyScheduleMessage
-        message="Aucun employé trouvé pour ce magasin"
+        message={
+          selectedStores.length > 1
+            ? "Aucun employé trouvé pour ces magasins"
+            : "Aucun employé trouvé pour ce magasin"
+        }
         details="Sélectionnez un autre magasin ou vérifiez les affectations d'employés."
       />
     );

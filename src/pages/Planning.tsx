@@ -17,23 +17,22 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  FormControl,
   Grid,
-  InputLabel,
   List,
   ListItem,
   ListItemIcon,
   ListItemText,
   MenuItem,
-  Select,
   Typography,
 } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import type { IsoDate } from "@recyclerie/api/primitives/zod";
 import { Link, useNavigate } from "react-router";
 import { toast } from "react-toastify";
 import type { Weekday } from "@recyclerie/api/enums";
+import { FormMultiSelect } from "../components/forms/FormBase";
 import { PlaningForm } from "../components/forms/planningForm";
 import { CalendarView } from "../components/planning/CalendarView";
 import { DayView } from "../components/planning/DayView";
@@ -42,13 +41,11 @@ import { PlanningViewHeader } from "../components/planning/PlanningViewHeader";
 import { EmployeePresenceSchedule } from "../components/planning/PresenceEmployees";
 import TaskAssignmentDialog from "../components/planning/TaskAssignmentDialog";
 import WeekViewSections from "../components/planning/WeekViewSections";
-import { TASK_STATUSES } from "../constants/taskStatuses";
 import { employeeName } from "../employee";
 import { useQueryErrorToast } from "../hooks/useQueryErrorToast";
 import type { PlanningFormValues } from "../services/schema/schedule";
 import type {
   EmployeeModel,
-  StoreModel,
   TaskModel,
 } from "../interfaces/Models";
 import { getEmployees } from "../services/api/employee";
@@ -74,6 +71,7 @@ import {
 import { getVacations } from "../services/api/vacations";
 import { employeeIdsOnVacationOnDate } from "../services/planning/presenceVacation";
 import { monthGridRange } from "../services/planning/monthGrid";
+import { tasksInStores } from "../services/planning/storeFilter";
 import { weekMarkersByWeekday } from "../services/planning/weekTaskMarkers";
 import { useWeekTasks } from "../hooks/useWeekTasks";
 import {
@@ -83,7 +81,9 @@ import {
 import { getWeekNumber } from "@recyclerie/api/domain/date";
 
 const Planning = () => {
-  const [selectedStore, setSelectedStore] = useState<StoreModel | null>();
+  // No Store selected means every Store.
+  const storeFilterForm = useForm<{ store_ids: number[] }>({ defaultValues: { store_ids: [] } });
+  const selectedStoreIds = useWatch({ control: storeFilterForm.control, name: "store_ids" });
   const [openDialog, setOpenDialog] = useState(false);
   const [editingScheduleId, setEditingScheduleId] = useState<TaskModel["id"] | null>(null);
   const [formDefaults, setFormDefaults] =
@@ -102,7 +102,6 @@ const Planning = () => {
   } | null>(null);
   const [openEmployeeDayDialog, setOpenEmployeeDayDialog] = useState(false);
 
-  const [filterStatus, setFilterStatus] = useState("all");
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [viewMode, setViewMode] = useState<"week" | "calendar" | "day">("week"); // semaine par défaut
 
@@ -130,14 +129,12 @@ const Planning = () => {
       "tasks",
       {
         include: ["user", "store"],
-        store: selectedStore?.id,
         viewMode,
         ...date_from(),
       },
     ],
     queryFn: () =>
       getTasks({
-        store_id: selectedStore?.id,
         include: ["user", "store"],
         date_from: date_from().date_from,
         date_to: date_from().date_to,
@@ -153,6 +150,13 @@ const Planning = () => {
       ),
   });
 
+  const selectedStores = (stores.data ?? []).filter((store) => selectedStoreIds.includes(store.id));
+  const selectedStoreNames = selectedStores.map((store) => store.name).join(", ");
+  const visibleTasks = tasksInStores(schedules.data ?? [], selectedStoreIds);
+  const printParams = new URLSearchParams([
+    ["date", toIsoDate(selectedDate)],
+    ...selectedStoreIds.map((id) => ["store_id", String(id)]),
+  ]);
 
   const addTask = useMutation({
     mutationFn: (data: PlanningFormOutput) =>
@@ -252,23 +256,14 @@ const Planning = () => {
   } => {
     const daysOfWeek = WEEKDAYS_MONDAY_FIRST;
 
-    // Filtrer les employés selon le magasin sélectionné
-    let employeesToProcess: EmployeeModel[] = [];
-
-    if (selectedStore) {
-      employeesToProcess =
-        stores.data?.find((s) => s.id === selectedStore.id)?.employees || [];
-    } else {
-      const tmpEmployeeToProcess =
-        stores.data?.reduce((prev: EmployeeModel[], current) => {
-          const employees = current.employees || [];
-          prev = [...prev, ...employees];
-          return prev;
-        }, []) || [];
-      employeesToProcess = [
-        ...new Map(tmpEmployeeToProcess.map((obj) => [obj.id, obj])).values(),
-      ];
-    }
+    // Filtrer les employés selon les magasins sélectionnés
+    const shownStores = selectedStores.length > 0 ? selectedStores : (stores.data ?? []);
+    // An Employee of several shown Stores is listed once.
+    const employeesToProcess: EmployeeModel[] = [
+      ...new Map(
+        shownStores.flatMap((store) => store.employees ?? []).map((obj) => [obj.id, obj]),
+      ).values(),
+    ];
 
     // const newYear = new Date(selectedDate.getFullYear(), 0, 1);
     // const dayNumber = Math.floor(
@@ -278,8 +273,8 @@ const Planning = () => {
     // const weekNumber = dayjs(selectedDate).week()
     const weekNumber = getWeekNumber(selectedDate)
 
-    const weekToProcess =
-      viewMode != "calendar" ? (weekNumber % 2 ? "week2" : "week1") : null;
+    // Same header in every view mode, so that switching views does not move the page.
+    const weekToProcess =  viewMode != "calendar" ? (weekNumber % 2 ? "week2" : "week1") : null;// weekNumber % 2 ? "week2" : "week1";
     const employeesByDay: {
       [key: string]: {
         label: string;
@@ -296,7 +291,6 @@ const Planning = () => {
             Number(wd.day_of_week) === day &&
             wd.time_slot === "morning" &&
             wd.is_working === true &&
-            weekToProcess &&
             wd?.week === weekToProcess,
         );
       });
@@ -307,7 +301,6 @@ const Planning = () => {
             Number(wd.day_of_week) === day &&
             wd.time_slot === "afternoon" &&
             wd.is_working === true &&
-            weekToProcess &&
             wd?.week === weekToProcess,
         );
       });
@@ -424,39 +417,25 @@ const Planning = () => {
       <Box sx={{ mb: 3, p: 2, bgcolor: "#f5f5f5", borderRadius: 2 }}>
         <Grid container spacing={2} alignItems="center">
           <Grid size={{ xs: 12, sm: 4 }}>
-            <FormControl fullWidth>
-              <InputLabel>Filtrer par magasin</InputLabel>
-              <Select
-                value={selectedStore?.id || ""}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  if (!value) setSelectedStore(null);
-                  else
-                    setSelectedStore(
-                      stores.data?.find((s) => s.id === Number(value)),
-                    );
-                  // setSelectedLocation(""); // Reset location when store changes
-                }}
-                label="Filtrer par magasin"
-              >
-                <MenuItem value="">
-                  <em>Tous les magasins</em>
+            <FormMultiSelect
+              control={storeFilterForm.control}
+              name="store_ids"
+              label="Filtrer par magasin"
+              showCheckboxes
+              renderValue={() => selectedStoreNames || "Tous les magasins"}
+            >
+              {stores.data?.map((store) => (
+                <MenuItem key={store.id} value={store.id}>
+                  {store.name}
                 </MenuItem>
-                {stores.data?.map((store) => (
-                  <MenuItem key={store.id} value={store.id}>
-                    {store.name}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
+              ))}
+            </FormMultiSelect>
           </Grid>
 
           <Grid size={{ xs: 12, sm: 4 }}>
             <Typography variant="body2" color="text.secondary">
-              {selectedStore
-                ? `Affichage des tâches pour ${stores.data?.find((s) => s.id === selectedStore.id)?.name ||
-                "magasin sélectionné"
-                }`
+              {selectedStoreNames
+                ? `Affichage des tâches pour ${selectedStoreNames}`
                 : "Affichage de toutes les tâches"}
             </Typography>
           </Grid>
@@ -474,7 +453,7 @@ const Planning = () => {
           setOpenEmployeeDayDialog(true);
         }}
         isLoading={employees.isLoading}
-        selectedStore={selectedStore || null}
+        selectedStores={selectedStores}
         onShowMissingEmployees={() => setMissingEmployeesDialogDismissed(false)}
       ></EmployeePresenceSchedule>
 
@@ -485,19 +464,12 @@ const Planning = () => {
           selectedDate={selectedDate}
           onDateChange={setSelectedDate}
           onNewTask={() => handleOpenDialog()}
-          statusFilters={
-            viewMode === "calendar" ? [...TASK_STATUSES] : undefined
-          }
-          filterStatus={viewMode === "calendar" ? filterStatus : undefined}
-          onFilterStatusChange={
-            viewMode === "calendar" ? setFilterStatus : undefined
-          }
         />
         {viewMode === "week" && (
           <Box sx={{ mb: 2 }}>
             <Button
               component={Link}
-              to={`/admin/planning/print?date=${toIsoDate(selectedDate)}${selectedStore?.id != null ? `&store_id=${selectedStore.id}` : ""}`}
+              to={`/admin/planning/print?${printParams}`}
               variant="outlined"
               startIcon={<Print />}
               size="small"
@@ -508,7 +480,7 @@ const Planning = () => {
         )}
         {viewMode === "calendar" && (
           <CalendarView
-            schedules={schedules.data || []}
+            schedules={visibleTasks}
             selectedDate={selectedDate}
             onSelectDay={(day) => {
               setSelectedDate(day);
@@ -518,7 +490,7 @@ const Planning = () => {
         )}
         {viewMode === "week" && (
           <WeekViewSections
-            schedules={schedules.data || []}
+            schedules={visibleTasks}
             handleAssignEmployeesToTask={handleAssignEmployeesToTask}
             handleDeleteTask={handleDeleteTask}
             handleOpenDialog={handleOpenDialog}
@@ -527,7 +499,7 @@ const Planning = () => {
         )}
         {viewMode === "day" && (
           <DayView
-            schedules={schedules.data || []}
+            schedules={visibleTasks}
             handleAssignEmployeesToTask={handleAssignEmployeesToTask}
             handleDeleteTask={handleDeleteTask}
             handleOpenDialog={handleOpenDialog}

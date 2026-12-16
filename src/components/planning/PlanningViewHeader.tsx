@@ -16,22 +16,12 @@ import { ViewSelector, type ViewMode } from "./ViewSelector";
 export type NavigationType = "month" | "day" | "week";
 export type { ViewMode };
 
-interface StatusFilter {
-  value: string;
-  color: "primary" | "warning" | "success" | "error" | "default" | string;
-  label: string;
-}
-
 interface PlanningViewHeaderProps {
   viewMode: ViewMode;
   onViewModeChange: (mode: ViewMode) => void;
   selectedDate: Date;
   onDateChange: (date: Date) => void;
   onNewTask: () => void;
-  // Optional: Status filters (only for calendar view)
-  statusFilters?: StatusFilter[];
-  filterStatus?: string;
-  onFilterStatusChange?: (status: string) => void;
   // Optional: Custom date display
   customDateDisplay?: ReactNode;
 }
@@ -50,9 +40,6 @@ export const PlanningViewHeader = ({
   selectedDate,
   onDateChange,
   onNewTask,
-  statusFilters,
-  filterStatus,
-  onFilterStatusChange,
   customDateDisplay,
 }: PlanningViewHeaderProps) => {
   // Automatically determine configuration based on viewMode
@@ -60,26 +47,23 @@ export const PlanningViewHeader = ({
     switch (viewMode) {
       case "calendar":
         return {
-          title: "Calendrier des Lieux de collecte",
-          titleVariant: "h3" as const,
+          title: "Vue mois",
           navigationType: "month" as NavigationType,
         };
       case "week":
         return {
           title: "Vue Semaine",
-          titleVariant: "h4" as const,
           navigationType: "week" as NavigationType,
         };
       case "day":
         return {
           title: "Vue Jour",
-          titleVariant: "h4" as const,
           navigationType: "day" as NavigationType,
         };
     }
   };
 
-  const { title, titleVariant, navigationType } = getViewConfig();
+  const { title, navigationType } = getViewConfig();
   const handlePrevious = () => {
     let newDate: Date;
     switch (navigationType) {
@@ -174,35 +158,15 @@ export const PlanningViewHeader = ({
   return (
     <Box sx={{ mb: 4 }}>
       <Typography
-        variant={titleVariant}
+        variant="h4"
         component="h1"
         sx={{
           fontWeight: "bold",
           color: "#333",
-          mb: statusFilters ? 3 : 0,
-          fontSize: titleVariant === "h3" ? "2.5rem" : undefined,
         }}
       >
         {title}
       </Typography>
-
-      {/* Status Filters (only for calendar view) */}
-      {statusFilters && onFilterStatusChange && (
-        <Box sx={{ display: "flex", gap: 2, mb: 4, flexWrap: "wrap" }}>
-          {statusFilters.map((status) => (
-            <StatusFilterPill
-              key={status.value}
-              status={status}
-              isActive={filterStatus === status.value}
-              onClick={() =>
-                onFilterStatusChange(
-                  filterStatus === status.value ? "all" : status.value,
-                )
-              }
-            />
-          ))}
-        </Box>
-      )}
 
       {/* Navigation and Actions */}
       <Box
@@ -210,6 +174,8 @@ export const PlanningViewHeader = ({
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
+          // Room for a date on three lines, so that a wrapping date does not move the buttons.
+          minHeight: 80,
           mb: 3,
         }}
       >
@@ -248,13 +214,13 @@ export const PlanningViewHeader = ({
             variant="contained"
             startIcon={<Add />}
             onClick={onNewTask}
-            sx={{
-              bgcolor: "#4caf50",
-              "&:hover": { bgcolor: "#45a049" },
-              px: 3,
-              py: 1.5,
-              borderRadius: "20px",
-            }}
+            // sx={{
+            //   bgcolor: "#4caf50",
+            //   "&:hover": { bgcolor: "#45a049" },
+            //   px: 3,
+            //   py: 1.5,
+            //   borderRadius: "20px",
+            // }}
           >
             Nouvelle Tâche
           </Button>
@@ -263,95 +229,6 @@ export const PlanningViewHeader = ({
           <ViewSelector viewMode={viewMode} setViewMode={onViewModeChange} />
         </Box>
       </Box>
-    </Box>
-  );
-};
-
-// ============================================================================
-// STATUS FILTER PILL COMPONENT
-// ============================================================================
-
-interface StatusFilterPillProps {
-  status: StatusFilter;
-  isActive: boolean;
-  onClick: () => void;
-}
-
-const StatusFilterPill = ({
-  status,
-  isActive,
-  onClick,
-}: StatusFilterPillProps) => {
-  const getBackgroundColor = () => {
-    if (!isActive) return "#f5f5f5";
-    switch (status.color) {
-      case "primary":
-        return "#e3f2fd";
-      case "warning":
-        return "#fff3e0";
-      case "success":
-        return "#e8f5e8";
-      case "error":
-        return "#ffebee";
-      default:
-        return "#f5f5f5";
-    }
-  };
-
-  const getTextColor = () => {
-    if (!isActive) return "#666";
-    switch (status.color) {
-      case "primary":
-        return "#1976d2";
-      case "warning":
-        return "#f57c00";
-      case "success":
-        return "#388e3c";
-      case "error":
-        return "#d32f2f";
-      default:
-        return "#666";
-    }
-  };
-
-  const getBorderColor = () => {
-    if (!isActive) return "#e0e0e0";
-    switch (status.color) {
-      case "primary":
-        return "#bbdefb";
-      case "warning":
-        return "#ffcc02";
-      case "success":
-        return "#c8e6c9";
-      case "error":
-        return "#ffcdd2";
-      default:
-        return "#e0e0e0";
-    }
-  };
-
-  return (
-    <Box
-      onClick={onClick}
-      sx={{
-        px: 3,
-        py: 1.5,
-        borderRadius: "20px",
-        cursor: "pointer",
-        transition: "all 0.2s",
-        bgcolor: getBackgroundColor(),
-        color: getTextColor(),
-        border: "1px solid",
-        borderColor: getBorderColor(),
-        "&:hover": {
-          transform: "translateY(-1px)",
-          boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
-        },
-      }}
-    >
-      <Typography variant="body2" fontWeight="500">
-        {status.label}
-      </Typography>
     </Box>
   );
 };

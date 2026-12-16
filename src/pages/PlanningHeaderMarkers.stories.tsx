@@ -314,7 +314,7 @@ export const WeekQueryRunsInEveryViewMode: Story = {
     for (let day = 0; day < 7; day++) await userEvent.click(nextButton(canvasElement));
     await waitFor(() => expect(args.onTasksRequest).toHaveBeenCalledWith(weekOf(inAWeek)));
 
-    // Calendar view (its header is empty): each arrow goes to the first of the next month.
+    // Calendar view: each arrow goes to the first of the next month.
     await userEvent.click(canvas.getByText("Calendrier"));
     await userEvent.click(nextButton(canvasElement));
     await userEvent.click(nextButton(canvasElement));
