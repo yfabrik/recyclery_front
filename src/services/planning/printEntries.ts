@@ -146,3 +146,52 @@ export function buildGridCells(
   }
   return cells;
 }
+
+/** One Employee's box in a compact day column: their ranges that day, by start. */
+export interface CompactEmployee {
+  employeeId: number;
+  employeeName: string;
+  lines: EmployeeTimeRangeItem[];
+}
+
+export interface CompactDay {
+  iso: string;
+  employees: CompactEmployee[];
+}
+
+/** Days in a week; the last one is Sunday, only shown when someone works. */
+const WEEK_LENGTH = 7;
+
+/**
+ * Day columns of the compact print, from the per-Employee lists: for each day of
+ * `dayIsos`, the Employees working it, by first range start then name. Entries
+ * outside `dayIsos` are dropped. A week's last day is dropped when nobody works it.
+ */
+export function buildCompactDays(
+  lists: readonly EmployeeTimeRangeList[],
+  dayIsos: readonly string[],
+): CompactDay[] {
+  const days: CompactDay[] = dayIsos.map((iso) => ({
+    iso,
+    employees: lists.flatMap((list) => {
+      const lines = list.items
+        .filter((item) => item.date === iso)
+        .sort((a, b) => timeToMinutes(a.start_time) - timeToMinutes(b.start_time));
+      return lines.length === 0
+        ? []
+        : [{ employeeId: list.employeeId, employeeName: list.employeeName, lines }];
+    }),
+  }));
+
+  for (const day of days) {
+    day.employees.sort(
+      (a, b) =>
+        timeToMinutes(a.lines[0].start_time) - timeToMinutes(b.lines[0].start_time) ||
+        a.employeeName.localeCompare(b.employeeName, "fr"),
+    );
+  }
+
+  return days.filter(
+    (day, index) => index < WEEK_LENGTH - 1 || day.employees.length > 0,
+  );
+}

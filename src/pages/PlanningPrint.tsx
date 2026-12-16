@@ -13,13 +13,21 @@ import { useQuery } from "@tanstack/react-query";
 import { Fragment, useMemo, useRef, useState } from "react";
 import { useReactToPrint } from "react-to-print";
 import { useSearchParams, Link as RouterLink } from "react-router";
-import { dayjs, toIsoDate } from "@recyclerie/api/domain/date";
 import { EmployeeTimeRangesTimeline } from "../components/planning/EmployeeTimeRangesTimeline";
 import type { TaskModel } from "../interfaces/Models";
-import { getWeekRangeFromDate } from "../services/dateService";
+import {
+  dayjs,
+  getWeekRangeFromDate,
+  toIsoDate,
+} from "../services/dateService";
 import { getTasks } from "../services/api/tasks";
 import { fetchStores as fstore } from "../services/api/store";
 import {
+  compactPrintPageStyle,
+  PlanningCompactPrint,
+} from "../components/planning/PlanningCompactPrint";
+import {
+  buildCompactDays,
   buildGridCells,
   employeeTimeRangeLists,
 } from "../services/planning/printEntries";
@@ -139,6 +147,15 @@ export default function PlanningPrint() {
     }));
   }, [byEmployee, weekDays]);
 
+  const compactDays = useMemo(
+    () =>
+      buildCompactDays(
+        byEmployee,
+        weekDays.map((day) => day.iso),
+      ),
+    [byEmployee, weekDays],
+  );
+
   const weekLabel = useMemo(() => {
     const dateOptions: Intl.DateTimeFormatOptions = {
       weekday: "long",
@@ -250,6 +267,7 @@ export default function PlanningPrint() {
 
   const printContentRef = useRef<HTMLDivElement>(null);
   const gridPrintRef = useRef<HTMLDivElement>(null);
+  const compactPrintRef = useRef<HTMLDivElement>(null);
 
   const handlePrint = useReactToPrint({
     contentRef: printContentRef,
@@ -263,8 +281,18 @@ export default function PlanningPrint() {
     documentTitle: `Planning tableau ${date_from} ${storeName ?? ""}`.trim(),
   });
 
+  const handleCompactPrint = useReactToPrint({
+    contentRef: compactPrintRef,
+    pageStyle: compactPrintPageStyle,
+    documentTitle: `Planning compact ${date_from} ${storeName ?? ""}`.trim(),
+  });
+
   const employeePrintLocked =
     printMode === "employees" && selectedIds.length === 0;
+
+  // The tableau and compact prints need loaded tasks with something to show.
+  const noTablePrint =
+    employeePrintLocked || !tasksQuery.isSuccess || byEmployee.length === 0;
 
   const selectedPickerValue = pickerEmployees.filter((employee) =>
     selectedIds.includes(employee.id),
@@ -331,13 +359,17 @@ export default function PlanningPrint() {
           variant="outlined"
           startIcon={<Print />}
           onClick={handleGridPrint}
-          disabled={
-            employeePrintLocked ||
-            !tasksQuery.isSuccess ||
-            byEmployee.length === 0
-          }
+          disabled={noTablePrint}
         >
           Imprimer tableau
+        </Button>
+        <Button
+          variant="outlined"
+          startIcon={<Print />}
+          onClick={handleCompactPrint}
+          disabled={noTablePrint}
+        >
+          Imprimer compact (1 page)
         </Button>
       </Box>
 
@@ -451,6 +483,15 @@ export default function PlanningPrint() {
           </>
         )}
       </Box>
+
+      {/* Single-page landscape summary: print-only content for third print button */}
+      {tasksQuery.isSuccess && (
+        <PlanningCompactPrint
+          contentRef={compactPrintRef}
+          days={compactDays}
+          title={`${weekLabel}${storeName ? ` — ${storeName}` : ""}`}
+        />
+      )}
 
       {/* Excel-style grid: print-only content for second print button */}
       <Box

@@ -10,7 +10,13 @@ import {
   WEEKDAYS_MONDAY_FIRST,
   weekdaySortKey,
 } from "@recyclerie/api/domain/date";
-import "dayjs/locale/fr";
+import fr from "dayjs/locale/fr";
+
+// A locale file registers itself on the dayjs sitting next to it, which is not always the one
+// `@recyclerie/api` exports: an `npm link` of the api brings its own copy, and `.locale("fr")`
+// then silently falls back to English. Register French on the copy used here; `isLocal` keeps
+// the default locale unchanged.
+dayjs.locale("fr", fr, true);
 
 export {
   dateFromWeekday,

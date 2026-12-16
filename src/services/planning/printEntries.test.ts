@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { toIsoDateTime, toIsoTime } from "@recyclerie/api/domain/date";
 import type { TimeRangeDto } from "@recyclerie/api/responses/timeRanges";
 import {
+  buildCompactDays,
   buildGridCells,
   employeeTimeRangeLists,
   formatRangeCell,
@@ -338,6 +339,154 @@ describe("buildGridCells", () => {
     expect(buildGridCells(list.items, days)["2026-03-02-morning"]).toEqual([
       { text: "09:00-10:00 Tri", storeName: "Centre" },
       { text: "10:00-11:00 Tri", storeName: "Nord" },
+    ]);
+  });
+});
+
+describe("buildCompactDays", () => {
+  // Monday 2026-03-02 to Sunday 2026-03-08.
+  const week = [
+    "2026-03-02",
+    "2026-03-03",
+    "2026-03-04",
+    "2026-03-05",
+    "2026-03-06",
+    "2026-03-07",
+    "2026-03-08",
+  ];
+
+  function listsOf(tasks: TestTask[], mode: "store" | "employees" = "store") {
+    return employeeTimeRangeLists({
+      tasks,
+      mode,
+      selectedEmployeeIds: NO_SELECTION,
+    });
+  }
+
+  it("puts each Employee's ranges in the column of their day", () => {
+    const days = buildCompactDays(
+      listsOf([
+        task({ id: 1, name: "Lundi", timeRanges: [range(1, 1, "09:00", "10:00")] }),
+        task({
+          id: 2,
+          name: "Mardi",
+          scheduled_date: "2026-03-03T00:00:00.000Z",
+          timeRanges: [range(1, 2, "09:00", "10:00")],
+        }),
+      ]),
+      week,
+    );
+
+    expect(days.map((day) => day.employees.length)).toEqual([1, 1, 0, 0, 0, 0]);
+    expect(days[0].employees[0].lines.map((line) => line.name)).toEqual(["Lundi"]);
+    expect(days[1].employees[0].lines.map((line) => line.name)).toEqual(["Mardi"]);
+  });
+
+  it("sorts a day's employees by first start, then by name", () => {
+    const dupont = { id: 3, nom: "Dupont", prenom: "Zoé" };
+    const days = buildCompactDays(
+      listsOf([
+        task({
+          id: 1,
+          Employees: [marie, jean, dupont],
+          timeRanges: [
+            range(1, 1, "10:00", "12:00"),
+            range(2, 1, "08:00", "12:00"),
+            range(3, 1, "10:00", "12:00"),
+          ],
+        }),
+      ]),
+      week,
+    );
+
+    expect(days[0].employees.map((employee) => employee.employeeName)).toEqual([
+      "Jean Martin",
+      "Marie Dupont",
+      "Zoé Dupont",
+    ]);
+  });
+
+  it("sorts an Employee's lines by start, a Task covered in two parts giving two lines", () => {
+    const [monday] = buildCompactDays(
+      listsOf([
+        task({
+          id: 1,
+          name: "Vente",
+          timeRanges: [range(1, 1, "14:00", "17:00"), range(1, 1, "09:00", "11:30")],
+        }),
+        task({ id: 2, name: "Tri", timeRanges: [range(1, 2, "12:00", "13:00")] }),
+      ]),
+      week,
+    );
+
+    expect(
+      monday.employees[0].lines.map((line) => `${line.start_time} ${line.name}`),
+    ).toEqual(["09:00 Vente", "12:00 Tri", "14:00 Vente"]);
+  });
+
+  it("lists a range crossing noon once", () => {
+    const [monday] = buildCompactDays(
+      listsOf([task({ id: 1, timeRanges: [range(1, 1, "11:00", "13:00")] })]),
+      week,
+    );
+
+    expect(monday.employees[0].lines).toHaveLength(1);
+  });
+
+  it("drops an entry whose date is outside the given days", () => {
+    const days = buildCompactDays(
+      listsOf([
+        task({
+          id: 1,
+          scheduled_date: "2026-03-20T00:00:00.000Z",
+          timeRanges: [range(1, 1, "09:00", "10:00")],
+        }),
+      ]),
+      week,
+    );
+
+    expect(days.flatMap((day) => day.employees)).toEqual([]);
+  });
+
+  it("keeps Monday to Saturday when nobody works, and drops an idle Sunday", () => {
+    const days = buildCompactDays([], week);
+
+    expect(days.map((day) => day.iso)).toEqual(week.slice(0, 6));
+  });
+
+  it("keeps Sunday when someone works", () => {
+    const days = buildCompactDays(
+      listsOf([
+        task({
+          id: 1,
+          scheduled_date: "2026-03-08T00:00:00.000Z",
+          timeRanges: [range(1, 1, "09:00", "10:00")],
+        }),
+      ]),
+      week,
+    );
+
+    expect(days.map((day) => day.iso)).toEqual(week);
+    expect(days[6].employees).toHaveLength(1);
+  });
+
+  it("keeps the Store name on the lines", () => {
+    const days = buildCompactDays(
+      listsOf([
+        task({ id: 1, timeRanges: [range(1, 1, "09:00", "10:00")] }),
+        task({
+          id: 2,
+          store_id: 2,
+          Recyclery: { name: "Nord" },
+          timeRanges: [range(1, 2, "10:00", "11:00")],
+        }),
+      ]),
+      week,
+    );
+
+    expect(days[0].employees[0].lines.map((line) => line.storeName)).toEqual([
+      "Centre",
+      "Nord",
     ]);
   });
 });

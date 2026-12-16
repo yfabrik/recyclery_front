@@ -1,417 +1,273 @@
-import {
-  Add,
-  Delete,
-  Edit,
-  Store,
-  WbSunny,
-  WbTwilight,
-} from "@mui/icons-material";
-import {
-  Box,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  Chip,
-  Grid,
-  IconButton,
-  Stack,
-  Typography
-} from "@mui/material";
+import { Delete, Edit, PersonAdd } from "@mui/icons-material";
+import { Box, IconButton, Paper, Tooltip, Typography } from "@mui/material";
+import { alpha } from "@mui/material/styles";
+import type { MinuteWindow } from "@recyclerie/api/domain/timeRange";
 import { useMemo } from "react";
-import {
-  getTaskPriority,
-  TASK_PRIORITIES
-} from "../../constants/taskPriorities";
-import {
-  getTaskStatus
-} from "../../constants/taskStatuses";
+import { getTaskPriorityLabel } from "../../constants/taskPriorities";
+import { getTaskStatusLabel } from "../../constants/taskStatuses";
 import type { TaskModel } from "../../interfaces/Models";
-import { formatTime } from "../../services/dateService";
-import { getTaskVariant, taskCardStyles } from "./planningTaskStyles";
+import { toIsoDate } from "../../services/dateService";
+import { dayStripBounds, formatWindow, hourTicks } from "./employeeDay/dayModel";
+import { formatMinutes } from "./taskAssignment/geometry";
+import { groupActivityRows, type ActivityRow, type DayBar } from "./dayView/layout";
+import { calendarTaskStyles, categoryStyles, getCategoryKey, getTaskVariant } from "./planningTaskStyles";
 
 interface DayViewProps {
   schedules: TaskModel[];
   handleOpenDialog: (a?: TaskModel | null, b?: Date) => void;
   handleDeleteTask: (t: TaskModel) => void;
   selectedDate: Date;
-  isManuallyCreatedTask?: (t: TaskModel) => boolean;
   handleAssignEmployeesToTask: (e: TaskModel) => void;
 }
 
-const getStartHour = (schedule: TaskModel) =>
-  new Date(schedule.start_time).getHours();
+const LABEL_WIDTH = 200;
+const LANE_HEIGHT = 64;
+const BAR_GAP = 4;
+const MIN_BAR_PERCENT = 2;
 
-const getPriorityInfo = (priority: string | null) =>
-  getTaskPriority(priority ?? "") ?? TASK_PRIORITIES[1];
+const isDone = (task: TaskModel) => task.status === "completed" || task.status === "cancelled";
 
+const describe = (task: TaskModel, window: MinuteWindow) =>
+  [
+    task.name,
+    `${formatWindow(window)} · ${task.Recyclery?.name ?? "Sans magasin"}`,
+    [getTaskStatusLabel(task.status), task.priority ? getTaskPriorityLabel(task.priority) : null]
+      .filter(Boolean)
+      .join(" · "),
+  ].join("\n");
+
+/**
+ * The day as a timeline: one row per activity, one bar per task placed on the hour axis.
+ * Overlapping tasks of a row go on their own line instead of covering each other.
+ */
 export const DayView = ({
   handleOpenDialog,
   handleDeleteTask,
   schedules,
   selectedDate,
-  isManuallyCreatedTask = () => false,
   handleAssignEmployeesToTask,
 }: DayViewProps) => {
-  const daySchedules = useMemo(() => {
-    return Array.isArray(schedules)
-      ? schedules.filter((schedule) => {
-        const scheduleDate = new Date(schedule.scheduled_date);
-        return (
-          scheduleDate.getDate() === selectedDate.getDate() &&
-          scheduleDate.getMonth() === selectedDate.getMonth() &&
-          scheduleDate.getFullYear() === selectedDate.getFullYear()
-        );
-      })
+  const rows = useMemo(() => {
+    const day = toIsoDate(selectedDate);
+    const tasks = Array.isArray(schedules)
+      ? schedules.filter((task) => toIsoDate(task.scheduled_date) === day)
       : [];
+    return groupActivityRows(tasks);
   }, [schedules, selectedDate]);
 
-  const morningSchedules = useMemo(
-    () =>
-      daySchedules.filter((s) => {
-        const startHour = getStartHour(s);
-        return startHour >= 8 && startHour < 12;
-      }),
-    [daySchedules],
-  );
+  if (rows.length === 0) {
+    return (
+      <Box sx={{ textAlign: "center", py: 4, color: "text.secondary" }}>
+        <Typography variant="body2">Aucune tâche programmée</Typography>
+      </Box>
+    );
+  }
 
-  const afternoonSchedules = useMemo(
-    () =>
-      daySchedules.filter((s) => {
-        const startHour = getStartHour(s);
-        return startHour >= 13 && startHour < 17;
-      }),
-    [daySchedules],
-  );
+  const axis = dayStripBounds(rows.flatMap((row) => row.bars.map((bar) => bar.window)));
+  const ticks = hourTicks(axis);
+  const percent = (minute: number) => ((minute - axis.start) / (axis.end - axis.start)) * 100;
 
   return (
-    <Box>
-      {/* Calendrier par créneaux */}
-      <Grid container spacing={3}>
-        {/* Créneau Matin */}
-        <Grid size={{ xs: 12, md: 6 }}>
-          <Card sx={{ height: "100%", border: "2px solid #4caf50" }}>
-            <CardHeader
-              title={
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                  <Typography
-                    variant="h6"
-                    sx={{ fontWeight: "bold", color: "#4caf50", display: "flex", alignItems: "center", gap: 1 }}
-                  >
-                    <WbTwilight fontSize="small" />
-                    Matin (8h - 12h)
-                  </Typography>
-                  <Chip
-                    label={`${morningSchedules.length} tâche${morningSchedules.length > 1 ? "s" : ""
-                      }`}
-                    size="small"
-                    sx={{ bgcolor: "#e8f5e8", color: "#4caf50" }}
-                  />
-                </Box>
-              }
-              action={
-                <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<Add />}
-                  onClick={() => {
-                    handleOpenDialog();
-                    // handleQuickTimeSlot("morning");
-                  }}
-                  sx={{ borderColor: "#4caf50", color: "#4caf50" }}
-                >
-                  Ajouter
-                </Button>
-              }
-            />
-            <CardContent>
-              <Stack spacing={2}>
-                {morningSchedules.length > 0 ? (
-                  morningSchedules
-                    .map((schedule, index) => {
-
-                      return <TaskCard
-                        handleAssignEmployeesToTask={handleAssignEmployeesToTask}
-                        key={index}
-                        schedule={schedule}
-                        handleOpenDialog={handleOpenDialog}
-                        handleDeleteTask={handleDeleteTask}
-                        isManuallyCreatedTask={isManuallyCreatedTask}
-                      />
-                    })
-                ) : (
-                  <Box
-                    sx={{
-                      textAlign: "center",
-                      py: 4,
-                      color: "text.secondary",
-                    }}
-                  >
-                    <Typography variant="body2">
-                      Aucune tâche programmée
-                    </Typography>
-                  </Box>
-                )}
-              </Stack>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* Créneau Après-midi */}
-        <Grid size={{ xs: 12, md: 6 }}>
-          <Card sx={{ height: "100%", border: "2px solid #ff9800" }}>
-            <CardHeader
-              title={
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                  <Typography
-                    variant="h6"
-                    sx={{ fontWeight: "bold", color: "#ff9800", display: "flex", alignItems: "center", gap: 1 }}
-                  >
-                    <WbSunny fontSize="small" />
-                    Après-midi (13h30 - 17h)
-                  </Typography>
-                  <Chip
-                    label={`${afternoonSchedules.length} tâche${afternoonSchedules.length > 1 ? "s" : ""
-                      }`}
-                    size="small"
-                    sx={{ bgcolor: "#fff3e0", color: "#ff9800" }}
-                  />
-                </Box>
-              }
-              action={
-                <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<Add />}
-                  onClick={() => {
-                    handleOpenDialog();
-                    // handleQuickTimeSlot("afternoon");
-                  }}
-                  sx={{ borderColor: "#ff9800", color: "#ff9800" }}
-                >
-                  Ajouter
-                </Button>
-              }
-            />
-            <CardContent>
-              <Stack spacing={2}>
-                {afternoonSchedules.length > 0 ? (
-                  afternoonSchedules
-                    .map((schedule, index) => {
-
-                      return <TaskCard
-                        handleAssignEmployeesToTask={handleAssignEmployeesToTask}
-                        key={index}
-                        schedule={schedule}
-
-                        handleOpenDialog={handleOpenDialog}
-                        handleDeleteTask={handleDeleteTask}
-                        isManuallyCreatedTask={isManuallyCreatedTask}
-                      />
-
-                    })
-                ) : (
-                  <Box
-                    sx={{
-                      textAlign: "center",
-                      py: 4,
-                      color: "text.secondary",
-                    }}
-                  >
-                    <Typography variant="body2">
-                      Aucune tâche programmée
-                    </Typography>
-                  </Box>
-                )}
-              </Stack>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
-    </Box>
+    <Paper variant="outlined" sx={{ p: 1.5, overflowX: "auto" }}>
+      <Box sx={{ minWidth: 860, display: "grid", gridTemplateColumns: `${LABEL_WIDTH}px 1fr`, rowGap: 0.75 }}>
+        <Box />
+        <Box aria-hidden sx={{ position: "relative", height: 22, borderBottom: 1, borderColor: "divider" }}>
+          {ticks.map((tick) => (
+            <Typography
+              key={tick}
+              variant="caption"
+              color="text.secondary"
+              sx={{ position: "absolute", left: `${percent(tick)}%`, transform: "translateX(-50%)" }}
+            >
+              {formatMinutes(tick)}
+            </Typography>
+          ))}
+        </Box>
+        {rows.map((row) => (
+          <ActivityRowView
+            key={row.key}
+            row={row}
+            ticks={ticks.map(percent)}
+            percent={percent}
+            onAdd={() => handleOpenDialog(null, selectedDate)}
+            onEdit={handleOpenDialog}
+            onDelete={handleDeleteTask}
+            onAssign={handleAssignEmployeesToTask}
+          />
+        ))}
+      </Box>
+    </Paper>
   );
 };
 
-interface TaskCardProps {
-  schedule: TaskModel;
-
-  handleOpenDialog: (schedule: TaskModel) => void;
-  handleDeleteTask: (schedule: TaskModel) => void;
-  isManuallyCreatedTask: (schedule: TaskModel) => boolean;
-  handleAssignEmployeesToTask: (e: TaskModel) => void;
+interface ActivityRowViewProps {
+  row: ActivityRow;
+  /** Horizontal position (%) of each hour line. */
+  ticks: number[];
+  percent: (minute: number) => number;
+  onAdd: () => void;
+  onEdit: (task: TaskModel) => void;
+  onDelete: (task: TaskModel) => void;
+  onAssign: (task: TaskModel) => void;
 }
-const TaskCard = ({ schedule, handleAssignEmployeesToTask, handleOpenDialog, handleDeleteTask, isManuallyCreatedTask }: TaskCardProps) => {
-  const statusInfo = getTaskStatus(schedule.status);
-  const priorityInfo = getPriorityInfo(schedule.priority || "");
+
+const ActivityRowView = ({ row, ticks, percent, onAdd, onEdit, onDelete, onAssign }: ActivityRowViewProps) => {
+  const accent = calendarTaskStyles[getTaskVariant({ category: row.category })].iconColor;
+
   return (
-    <Card
-      onClick={() => handleOpenDialog(schedule)}
-      sx={{
-        cursor: "pointer",
-        border: `1px solid ${statusInfo.color}`,
-        "&:hover": {
-          boxShadow: 2,
-          transform: "translateY(-1px)",
-        },
-        transition: "all 0.2s ease",
-        ...taskCardStyles[getTaskVariant(schedule)],
-      }}
-    >
-      <CardContent sx={{ p: 2 }}>
-        <Box sx={{ mb: 1 }}>
-          <Typography
-            variant="subtitle2"
-            fontWeight="bold"
-            noWrap
-            sx={{
-              color: schedule.category == "vente"
-                ? "#4caf50"
-                : schedule.category == "point"
-                  ? "#ff9800"
-                  : "inherit",
-            }}
-          >
-            {schedule.name}
-          </Typography>
-          {schedule.category == "vente" && (
-            <Chip
-              icon={<Store sx={{ color: "white !important" }} />}
-              label="Ouverture"
-              size="small"
-              sx={{
-                bgcolor: "#4caf50",
-                color: "white",
-                fontWeight: "bold",
-                fontSize: "0.7rem",
-                mt: 0.5,
-              }}
-            />
+    <>
+      <Box sx={{ pr: 1, pt: 0.75 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, fontWeight: 700, fontSize: "0.85rem" }}>
+          <Box sx={{ width: 10, height: 10, borderRadius: "50%", bgcolor: accent, flex: "none" }} />
+          {row.title}
+        </Box>
+        <Typography variant="caption" color="text.secondary" component="div">
+          {row.subtitle}
+          {row.unstaffed > 0 && (
+            <Box component="span" sx={{ color: "error.main" }}>
+              {" "}
+              · {row.unstaffed} sans personne
+            </Box>
+          )}
+        </Typography>
+      </Box>
+      <Box
+        onClick={onAdd}
+        sx={{
+          position: "relative",
+          height: row.laneCount * LANE_HEIGHT + BAR_GAP,
+          borderRadius: 1,
+          bgcolor: "action.hover",
+          cursor: "pointer",
+        }}
+      >
+        {ticks.map((left) => (
+          <Box
+            key={left}
+            aria-hidden
+            sx={{ position: "absolute", top: 0, bottom: 0, left: `${left}%`, width: "1px", bgcolor: "divider" }}
+          />
+        ))}
+        {row.bars.map((bar) => (
+          <TaskBar
+            key={bar.task.id}
+            bar={bar}
+            left={percent(bar.window.start)}
+            width={percent(bar.window.end) - percent(bar.window.start)}
+            onEdit={onEdit}
+            onDelete={onDelete}
+            onAssign={onAssign}
+          />
+        ))}
+      </Box>
+    </>
+  );
+};
+
+interface TaskBarProps {
+  bar: DayBar;
+  left: number;
+  width: number;
+  onEdit: (task: TaskModel) => void;
+  onDelete: (task: TaskModel) => void;
+  onAssign: (task: TaskModel) => void;
+}
+
+const TaskBar = ({ bar, left, width, onEdit, onDelete, onAssign }: TaskBarProps) => {
+  const { task, window, lane } = bar;
+  const accent = calendarTaskStyles[getTaskVariant(task)].iconColor;
+  const textColor = categoryStyles[getCategoryKey(task)].taskCss.color;
+  const employees = task.Employees ?? [];
+  const stop = (action: () => void) => (event: React.MouseEvent) => {
+    event.stopPropagation();
+    action();
+  };
+
+  return (
+    <Tooltip title={<span style={{ whiteSpace: "pre-line" }}>{describe(task, window)}</span>} enterDelay={600}>
+      <Box
+        role="button"
+        tabIndex={0}
+        aria-label={`${task.name}, ${formatWindow(window)}`}
+        onClick={stop(() => onEdit(task))}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            onEdit(task);
+          }
+        }}
+        sx={{
+          position: "absolute",
+          top: lane * LANE_HEIGHT + BAR_GAP,
+          height: LANE_HEIGHT - BAR_GAP,
+          left: `${left}%`,
+          width: `${Math.max(width, MIN_BAR_PERCENT)}%`,
+          boxSizing: "border-box",
+          cursor: "pointer",
+          overflow: "hidden",
+          px: 0.75,
+          py: 0.5,
+          borderLeft: `4px solid ${accent}`,
+          borderRadius: 1,
+          bgcolor: alpha(accent, 0.16),
+          opacity: isDone(task) ? 0.55 : 1,
+          fontSize: "0.78rem",
+          "&:hover, &:focus-visible": { boxShadow: `0 0 0 1px ${accent}`, outline: "none" },
+          "&:hover .bar-actions, &:focus-within .bar-actions": { opacity: 1 },
+        }}
+      >
+        <Box sx={{ fontWeight: 700, color: textColor, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          {task.name}
+        </Box>
+        <Box sx={{ color: "text.secondary", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          {formatWindow(window)}
+        </Box>
+        <Box sx={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          {employees.length === 0 ? (
+            <Box component="span" sx={{ color: "error.main", fontWeight: 700 }}>
+              Personne d'affecté
+            </Box>
+          ) : (
+            employees.map((employee) => employee.prenom).join(", ")
           )}
         </Box>
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "flex-end",
-            gap: 0.5,
-            mt: 1,
-          }}
-        >
-          {/* BOUTON DE TEST - TOUJOURS VISIBLE */}
-          <Button
-            size="small"
-            variant="contained"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleAssignEmployeesToTask(schedule);
-            }}
-            sx={{
-              bgcolor: "#4caf50",
-              color: "white",
-              fontSize: "0.6rem",
-              height: 24,
-              minWidth: 60,
-              "&:hover": {
-                bgcolor: "#45a049",
-              },
-            }}
-          >
-            + EMPLOYÉS
-          </Button>
-
-          <IconButton
-            size="small"
-            onClick={(e) => {
-              e.stopPropagation();
-              console.log(
-                "Modification de la tâche:",
-                schedule,
-              );
-              handleOpenDialog(schedule);
-            }}
-            sx={{
-              color: "#2196f3",
-              minWidth: 24,
-              minHeight: 24,
-              width: 24,
-              height: 24,
-              bgcolor: "rgba(33, 150, 243, 0.1)",
-              border: "1px solid rgba(33, 150, 243, 0.3)",
-              "&:hover": {
-                bgcolor: "#e3f2fd",
-                transform: "scale(1.2)",
-                border: "1px solid #2196f3",
-              },
-            }}
-          >
-            <Edit sx={{ fontSize: 14 }} />
-          </IconButton>
-          <IconButton
-            size="small"
-            onClick={(e) => {
-              e.stopPropagation();
-              console.log(
-                "Suppression de la tâche:",
-                schedule,
-              );
-              handleDeleteTask(schedule);
-            }}
-            sx={{
-              color: "#f44336",
-              minWidth: 24,
-              minHeight: 24,
-              width: 24,
-              height: 24,
-              bgcolor: "rgba(244, 67, 54, 0.1)",
-              border: "1px solid rgba(244, 67, 54, 0.3)",
-              "&:hover": {
-                bgcolor: "#ffebee",
-                transform: "scale(1.2)",
-                border: "1px solid #f44336",
-              },
-            }}
-          >
-            <Delete sx={{ fontSize: 14 }} />
-          </IconButton>
-        </Box>
-        <Typography
-          variant="caption"
-          display="block"
-          sx={{ fontWeight: "bold", color: "#2196f3", display: "flex", alignItems: "center", gap: 0.5 }}
-        >
-          <Store sx={{ fontSize: 14 }} />
-          {schedule.Recyclery?.name || "Magasin non assigné"}
-        </Typography>
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          display="block"
-        >
-          {formatTime(new Date(schedule.start_time))} -{" "}
-          {formatTime(new Date(schedule.end_time))}
-        </Typography>
-        <Box sx={{ display: "flex", gap: 1, mt: 1 }}>
-          <Chip
-            label={statusInfo.label}
-            size="small"
-            sx={{
-              bgcolor: isManuallyCreatedTask(schedule)
-                ? "#e0e0e0"
-                : statusInfo.color,
-              color: isManuallyCreatedTask(schedule)
-                ? "#333"
-                : "white",
-              fontSize: "0.7rem",
-            }}
-          />
-          <Chip
-            label={priorityInfo.label}
-            size="small"
-            variant="outlined"
-            color={priorityInfo.color}
-            sx={{ fontSize: "0.7rem" }}
-          />
-        </Box>
-      </CardContent>
-    </Card>
+        <BarActions task={task} onAssign={onAssign} onEdit={onEdit} onDelete={onDelete} stop={stop} />
+      </Box>
+    </Tooltip>
   );
+};
+
+interface BarActionsProps {
+  task: TaskModel;
+  onEdit: (task: TaskModel) => void;
+  onDelete: (task: TaskModel) => void;
+  onAssign: (task: TaskModel) => void;
+  stop: (action: () => void) => (event: React.MouseEvent) => void;
 }
+
+/** Hover/focus actions of a bar: assign employees, edit, delete. */
+const BarActions = ({ task, onEdit, onDelete, onAssign, stop }: BarActionsProps) => (
+  <Box
+    className="bar-actions"
+    sx={{
+      position: "absolute",
+      top: 2,
+      right: 2,
+      display: "flex",
+      opacity: 0,
+      bgcolor: "background.paper",
+      borderRadius: 1,
+      transition: "opacity 0.15s",
+    }}
+  >
+    <IconButton size="small" aria-label={`Affecter des employés à ${task.name}`} onClick={stop(() => onAssign(task))}>
+      <PersonAdd sx={{ fontSize: 16 }} />
+    </IconButton>
+    <IconButton size="small" aria-label={`Modifier ${task.name}`} onClick={stop(() => onEdit(task))}>
+      <Edit sx={{ fontSize: 16 }} />
+    </IconButton>
+    <IconButton size="small" color="error" aria-label={`Supprimer ${task.name}`} onClick={stop(() => onDelete(task))}>
+      <Delete sx={{ fontSize: 16 }} />
+    </IconButton>
+  </Box>
+);

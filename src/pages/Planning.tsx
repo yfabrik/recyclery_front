@@ -73,6 +73,7 @@ import {
 } from "../services/dateService";
 import { getVacations } from "../services/api/vacations";
 import { employeeIdsOnVacationOnDate } from "../services/planning/presenceVacation";
+import { monthGridRange } from "../services/planning/monthGrid";
 import { weekMarkersByWeekday } from "../services/planning/weekTaskMarkers";
 import { useWeekTasks } from "../hooks/useWeekTasks";
 import {
@@ -114,15 +115,7 @@ const Planning = () => {
     }
 
     if (viewMode == "calendar") {
-      const first = new Date(new Date(selectedDate).setDate(1));
-      const start = new Date(first);
-      start.setDate(first.getDate() - first.getDay() + 1);
-      const end = new Date(first);
-      end.setDate(first.getDate() - first.getDay() + 42);
-      return {
-        date_from: toIsoDate(start),
-        date_to: toIsoDate(end),
-      };
+      return monthGridRange(selectedDate);
     }
     return {
       date_from: toIsoDate(selectedDate),
@@ -515,11 +508,12 @@ const Planning = () => {
         )}
         {viewMode === "calendar" && (
           <CalendarView
-          schedules={schedules.data || []}
-            handleDeleteTask={handleDeleteTask}
-            handleOpenDialog={handleOpenDialog}
-            handleAssignEmployeesToTask={handleAssignEmployeesToTask}
+            schedules={schedules.data || []}
             selectedDate={selectedDate}
+            onSelectDay={(day) => {
+              setSelectedDate(day);
+              setViewMode("day");
+            }}
           />
         )}
         {viewMode === "week" && (

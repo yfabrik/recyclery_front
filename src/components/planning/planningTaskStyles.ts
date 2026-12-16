@@ -1,5 +1,4 @@
 import type { SxProps, Theme } from "@mui/material";
-import type { TaskModel } from "../../interfaces/Models";
 import {
   TASK_CATEGORY_VALUES,
   type TaskCategoryValue,
@@ -140,12 +139,12 @@ export const categoryStyles: Record<CategoryKey, CategoryStyle> = {
 
 const CATEGORY_KEYS: CategoryKey[] = [...TASK_CATEGORY_VALUES];
 
-export const getCategoryKey = (schedule: TaskModel): CategoryKey => {
+export const getCategoryKey = (schedule: { category: string }): CategoryKey => {
   const c = schedule.category;
   return CATEGORY_KEYS.includes(c as CategoryKey) ? (c as CategoryKey) : "custom";
 };
 
-export const getTaskVariant = (schedule: TaskModel): TaskVariant =>
+export const getTaskVariant = (schedule: { category: string }): TaskVariant =>
   schedule.category === "vente"
     ? "opening"
     : schedule.category === "point"

@@ -5,6 +5,7 @@ import {
   employeesWithAssignedTasks,
   filterPrintTasks,
   printedTasksMixStores,
+  printEmployeeName,
 } from "./printSelection";
 
 const marie = { id: 1, nom: "Dupont", prenom: "Marie", fullName: "Marie Dupont" };
@@ -92,6 +93,26 @@ describe("assigneesForPrint", () => {
     expect(
       assigneesForPrint(shared, "employees", [1]).map((employee) => employee.id),
     ).toEqual([1]);
+  });
+});
+
+describe("printEmployeeName", () => {
+  it("joins prenom and nom in that order", () => {
+    expect(printEmployeeName({ id: 1, prenom: "Marie", nom: "Dupont" })).toBe(
+      "Marie Dupont",
+    );
+  });
+
+  it("falls back to 'Employé' when nom is missing", () => {
+    expect(printEmployeeName({ id: 1, prenom: "Marie" })).toBe("Employé");
+  });
+
+  it("falls back to 'Employé' when prenom is missing", () => {
+    expect(printEmployeeName({ id: 1, nom: "Dupont" })).toBe("Employé");
+  });
+
+  it("falls back to 'Employé' when both are missing", () => {
+    expect(printEmployeeName({ id: 1 })).toBe("Employé");
   });
 });
 
