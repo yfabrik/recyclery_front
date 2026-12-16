@@ -22,7 +22,6 @@ import {
   ListItem,
   ListItemIcon,
   ListItemText,
-  TextField,
   Typography,
 } from '@mui/material';
 import { useMutation } from '@tanstack/react-query';
@@ -175,20 +174,6 @@ const Profile = () => {
                 }}
                 onSubmit={handleSaveProfile}
               />
-
-              <Grid container spacing={2} sx={{ mt: 1 }}>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <TextField
-                    fullWidth
-                    label="Rôle"
-                    value={getUserRoleLabel(user?.role ?? '')}
-                    variant="outlined"
-                    size="small"
-                    disabled
-                  />
-                </Grid>
-              </Grid>
-
               <Box sx={{ mt: 3, display: 'flex', gap: 2 }}>
                 <Button
                   type="submit"
