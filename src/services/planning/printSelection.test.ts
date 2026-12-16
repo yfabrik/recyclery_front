@@ -38,7 +38,7 @@ describe("filterPrintTasks", () => {
   it("keeps only the selected Store's Tasks in store mode", () => {
     const printed = filterPrintTasks({
       mode: "store",
-      storeId: 1,
+      storeIds: [1],
       selectedEmployeeIds: [],
       tasks: weekTasks,
     });
@@ -46,10 +46,21 @@ describe("filterPrintTasks", () => {
     expect(printed.map((task) => task.id)).toEqual([10, 12, 13]);
   });
 
+  it("keeps the Tasks of every selected Store", () => {
+    const printed = filterPrintTasks({
+      mode: "store",
+      storeIds: [1, 2],
+      selectedEmployeeIds: [],
+      tasks: [...weekTasks, { id: 14, store_id: 3, Employees: [] }],
+    });
+
+    expect(printed.map((task) => task.id)).toEqual([10, 11, 12, 13]);
+  });
+
   it("keeps every Task when store mode has no Store filter", () => {
     const printed = filterPrintTasks({
       mode: "store",
-      storeId: undefined,
+      storeIds: [],
       selectedEmployeeIds: [],
       tasks: weekTasks,
     });
@@ -60,7 +71,7 @@ describe("filterPrintTasks", () => {
   it("keeps Tasks assigned to the selected Employees, across Stores", () => {
     const printed = filterPrintTasks({
       mode: "employees",
-      storeId: 1,
+      storeIds: [1],
       selectedEmployeeIds: [1],
       tasks: weekTasks,
     });
@@ -72,7 +83,7 @@ describe("filterPrintTasks", () => {
     expect(
       filterPrintTasks({
         mode: "employees",
-        storeId: 1,
+        storeIds: [1],
         selectedEmployeeIds: [],
         tasks: weekTasks,
       }),
@@ -127,15 +138,15 @@ describe("employeesWithAssignedTasks", () => {
 
 describe("defaultSelectedEmployeeIds", () => {
   it("pre-selects Employees who have a Task at the current Store", () => {
-    expect(defaultSelectedEmployeeIds(weekTasks, 1)).toEqual([1, 2]);
+    expect(defaultSelectedEmployeeIds(weekTasks, [1])).toEqual([1, 2]);
   });
 
   it("pre-selects every assigned Employee when no Store is selected", () => {
-    expect(defaultSelectedEmployeeIds(weekTasks, undefined)).toEqual([1, 2]);
+    expect(defaultSelectedEmployeeIds(weekTasks, [])).toEqual([1, 2]);
   });
 
   it("does not pre-select an Employee whose only Tasks are at another Store", () => {
-    expect(defaultSelectedEmployeeIds(weekTasks, 2)).toEqual([1]);
+    expect(defaultSelectedEmployeeIds(weekTasks, [2])).toEqual([1]);
   });
 });
 

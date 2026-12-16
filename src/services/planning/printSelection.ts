@@ -1,5 +1,6 @@
 import type { TimeRangeDto } from "@recyclerie/api/responses/timeRanges";
 import { employeeName } from "../../employee";
+import { tasksInStores } from "./storeFilter";
 
 export const PRINT_MODES = ["store", "employees"] as const;
 export type PrintMode = (typeof PRINT_MODES)[number];
@@ -37,16 +38,13 @@ function assertNever(x: never): never {
 
 export function filterPrintTasks<T extends PrintTask>(input: {
   mode: PrintMode;
-  storeId: number | undefined;
+  storeIds: readonly number[];
   selectedEmployeeIds: readonly number[];
   tasks: readonly T[];
 }): T[] {
   switch (input.mode) {
     case "store":
-      if (input.storeId == null) {
-        return [...input.tasks];
-      }
-      return input.tasks.filter((task) => task.store_id === input.storeId);
+      return tasksInStores(input.tasks, input.storeIds);
     case "employees": {
       if (input.selectedEmployeeIds.length === 0) {
         return [];
@@ -100,12 +98,9 @@ export function employeesWithAssignedTasks(
 
 export function defaultSelectedEmployeeIds(
   tasks: readonly PrintTask[],
-  storeId: number | undefined,
+  storeIds: readonly number[],
 ): number[] {
-  const scoped =
-    storeId == null
-      ? tasks
-      : tasks.filter((task) => task.store_id === storeId);
+  const scoped = tasksInStores(tasks, storeIds);
   const ids = new Set<number>();
   for (const task of scoped) {
     for (const employee of task.Employees ?? []) {

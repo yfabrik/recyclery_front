@@ -60,10 +60,13 @@ function PrintGridTaskLines({
 export default function PlanningPrint() {
   const [searchParams] = useSearchParams();
   const dateParam = searchParams.get("date");
-  const storeIdParam = searchParams.get("store_id");
 
   const selectedDate = dateParam ? new Date(dateParam) : new Date();
-  const storeId = storeIdParam ? Number(storeIdParam) : undefined;
+  // One `store_id` per Store picked on the Planning page; none means every Store.
+  const storeIds = useMemo(
+    () => searchParams.getAll("store_id").map(Number).filter((id) => id > 0),
+    [searchParams],
+  );
   const { date_from, date_to } = getWeekRangeFromDate(selectedDate);
 
   const [printMode, setPrintMode] = useState<PrintMode>("store");
@@ -87,9 +90,12 @@ export default function PlanningPrint() {
   });
 
   const storeName =
-    printMode === "store" && storeId && storesQuery.data
-      ? storesQuery.data.find((s) => s.id === storeId)?.name
-      : null;
+    printMode === "store"
+      ? (storesQuery.data ?? [])
+          .filter((store) => storeIds.includes(store.id))
+          .map((store) => store.name)
+          .join(", ")
+      : "";
 
   const weekTasks = tasksQuery.data ?? NO_TASKS;
 
@@ -99,19 +105,19 @@ export default function PlanningPrint() {
   );
 
   const selectedIds = useMemo(
-    () => selectedEmployeeIds ?? defaultSelectedEmployeeIds(weekTasks, storeId),
-    [selectedEmployeeIds, weekTasks, storeId],
+    () => selectedEmployeeIds ?? defaultSelectedEmployeeIds(weekTasks, storeIds),
+    [selectedEmployeeIds, weekTasks, storeIds],
   );
 
   const printedTasks = useMemo(
     () =>
       filterPrintTasks({
         mode: printMode,
-        storeId,
+        storeIds,
         selectedEmployeeIds: selectedIds,
         tasks: weekTasks,
       }),
-    [printMode, storeId, selectedIds, weekTasks],
+    [printMode, storeIds, selectedIds, weekTasks],
   );
 
   const byEmployee = useMemo(
@@ -272,19 +278,19 @@ export default function PlanningPrint() {
   const handlePrint = useReactToPrint({
     contentRef: printContentRef,
     pageStyle: printPageStyle,
-    documentTitle: `Planning semaine ${date_from} ${storeName ?? ""}`.trim(),
+    documentTitle: `Planning semaine ${date_from} ${storeName}`.trim(),
   });
 
   const handleGridPrint = useReactToPrint({
     contentRef: gridPrintRef,
     pageStyle: gridPrintPageStyle,
-    documentTitle: `Planning tableau ${date_from} ${storeName ?? ""}`.trim(),
+    documentTitle: `Planning tableau ${date_from} ${storeName}`.trim(),
   });
 
   const handleCompactPrint = useReactToPrint({
     contentRef: compactPrintRef,
     pageStyle: compactPrintPageStyle,
-    documentTitle: `Planning compact ${date_from} ${storeName ?? ""}`.trim(),
+    documentTitle: `Planning compact ${date_from} ${storeName}`.trim(),
   });
 
   const employeePrintLocked =
