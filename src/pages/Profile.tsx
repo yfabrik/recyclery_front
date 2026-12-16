@@ -47,16 +47,27 @@ import {
 const PROFILE_FORM_ID = 'profile-form';
 const PASSWORD_FORM_ID = 'profile-password-form';
 
+const formatDate = (date?: string | null) =>
+  date ? new Date(date).toLocaleDateString('fr-FR') : '—';
+
+const formatDateTime = (date?: string | null) =>
+  date
+    ? new Date(date).toLocaleString('fr-FR', {
+        dateStyle: 'short',
+        timeStyle: 'short',
+      })
+    : '—';
+
+// Undefined while the profile has not been loaded: we don't know yet.
+const formatStores = (stores?: { name: string }[]) => {
+  if (!stores) return '—';
+  return stores.map((store) => store.name).join(', ') || 'Aucun magasin';
+};
+
 const Profile = () => {
   const { user, updateProfile } = useAuth();
   const [formKey, setFormKey] = useState(0);
   const [passwordFormKey, setPasswordFormKey] = useState(0);
-
-  const formatDate = (date?: string | null) =>
-    date ? new Date(date).toLocaleDateString('fr-FR') : '—';
-
-  const managedStores =
-    user?.managedStores?.map((store) => store.name).join(', ') || '—';
 
   const saveProfile = useMutation({
     mutationFn: (data: ProfileFormOutput) =>
@@ -176,16 +187,6 @@ const Profile = () => {
                     disabled
                   />
                 </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <TextField
-                    fullWidth
-                    label="Recyclerie"
-                    value={managedStores}
-                    variant="outlined"
-                    size="small"
-                    disabled
-                  />
-                </Grid>
               </Grid>
 
               <Box sx={{ mt: 3, display: 'flex', gap: 2 }}>
@@ -286,8 +287,8 @@ const Profile = () => {
                     <Business />
                   </ListItemIcon>
                   <ListItemText
-                    primary="Recyclerie assignée"
-                    secondary={managedStores}
+                    primary="Magasins gérés"
+                    secondary={formatStores(user?.managedStores)}
                   />
                 </ListItem>
 
@@ -307,7 +308,7 @@ const Profile = () => {
                   </ListItemIcon>
                   <ListItemText
                     primary="Dernière connexion"
-                    secondary={formatDate(user?.last_login)}
+                    secondary={formatDateTime(user?.last_login)}
                   />
                 </ListItem>
               </List>
