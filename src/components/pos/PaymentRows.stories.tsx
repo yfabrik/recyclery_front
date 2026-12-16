@@ -71,7 +71,7 @@ const pressedTiles = (row: Canvas) =>
       "true",
   );
 
-/** A new Payment: four dashed tiles, none chosen, no amount; it is the only one, so it stays. */
+/** A new Payment: four dashed tiles, none chosen, no amount; it is the only one, so no remove button. */
 export const UntouchedPayment: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -88,8 +88,8 @@ export const UntouchedPayment: Story = {
     }
     await expect(row.getByLabelText(/Montant/i)).toHaveValue(null);
     await expect(
-      row.getByRole("button", { name: "Retirer le paiement 1" }),
-    ).toBeDisabled();
+      row.queryByRole("button", { name: "Retirer le paiement 1" }),
+    ).not.toBeInTheDocument();
   },
 };
 
@@ -149,7 +149,7 @@ export const GiftCardRowShowsChip: Story = {
   },
 };
 
-/** Espèces + Carte bancaire: one row each; "+ paiement" adds a new, empty one; a row can be removed. */
+/** Espèces + Carte bancaire: one row each; "Ajouter un paiement" adds a new, empty one; a row can be removed. */
 export const SeveralPayments: Story = {
   args: {
     payments: [
@@ -165,7 +165,7 @@ export const SeveralPayments: Story = {
     await expect(pressedTiles(paymentRow(canvas, 2))).toEqual(["Carte bancaire"]);
     await expect(paymentRow(canvas, 2).getByLabelText(/Montant/i)).toHaveValue(10.98);
 
-    await userEvent.click(canvas.getByRole("button", { name: "+ paiement" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Ajouter un paiement" }));
     const third = paymentRow(canvas, 3);
     await expect(pressedTiles(third)).toEqual([]);
     await expect(third.getByLabelText(/Montant/i)).toHaveValue(null);
@@ -179,10 +179,18 @@ export const SeveralPayments: Story = {
     await expect(
       canvas.queryByRole("group", { name: "Paiement 3" }),
     ).not.toBeInTheDocument();
+
+    // Back to one Payment: the remove button goes away.
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Retirer le paiement 2" }),
+    );
+    await expect(
+      canvas.queryByRole("button", { name: /Retirer le paiement/ }),
+    ).not.toBeInTheDocument();
   },
 };
 
-/** Read-only (transaction details): one chip per Payment, no tiles, amounts or "+ paiement". */
+/** Read-only (transaction details): one chip per Payment, no tiles, amounts or "Ajouter un paiement". */
 export const ReadOnlyShowsChips: Story = {
   args: {
     readOnly: true,
@@ -203,7 +211,7 @@ export const ReadOnlyShowsChips: Story = {
     ).not.toBeInTheDocument();
     await expect(canvas.queryByLabelText(/Montant/i)).not.toBeInTheDocument();
     await expect(
-      canvas.queryByRole("button", { name: "+ paiement" }),
+      canvas.queryByRole("button", { name: "Ajouter un paiement" }),
     ).not.toBeInTheDocument();
   },
 };

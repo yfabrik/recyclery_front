@@ -194,7 +194,7 @@ export const EditChangePromoUpdatesDue: Story = {
       ).toBeInTheDocument(),
     );
 
-    const promoValue = screen.getByLabelText(/^Valeur$/i);
+    const promoValue = screen.getByLabelText(/^Remise globale$/i);
     await userEvent.clear(promoValue);
     await userEvent.type(promoValue, "10");
 
@@ -323,7 +323,7 @@ export const ReadOnlyCashAndCardShowsChips: Story = {
     await expect(screen.queryByLabelText(/Montant/i)).not.toBeInTheDocument();
 
     // The rest of the panel stays as today, disabled.
-    await expect(screen.getByLabelText(/^Valeur$/i)).toBeDisabled();
+    await expect(screen.getByLabelText(/^Remise globale$/i)).toBeDisabled();
     await expect(screen.getByLabelText(/Code Postal/i)).toBeDisabled();
     await expect(screen.getByText(/Total payé/)).toBeInTheDocument();
     await expect(
@@ -393,7 +393,7 @@ export const EditAddedPaymentNeedsMode: Story = {
     await waitFor(() => expect(isPressed(1, "Espèces")).toBe("true"));
     await expect(isPressed(2, "Carte bancaire")).toBe("true");
 
-    await userEvent.click(screen.getByRole("button", { name: "+ paiement" }));
+    await userEvent.click(screen.getByRole("button", { name: "Ajouter un paiement" }));
     for (const name of ["Espèces", "Carte bancaire", "Chèque", "Virement"]) {
       await expect(isPressed(3, name)).toBe("false");
     }

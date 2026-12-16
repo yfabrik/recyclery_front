@@ -323,7 +323,7 @@ export const AmountWithoutModeIsRefused: Story = {
   },
 };
 
-/** 10 € cash + 5 € card, each mode picked by tile; a stray "+ paiement" left empty does not block. */
+/** 10 € cash + 5 € card, each mode picked by tile; a stray "Ajouter un paiement" left empty does not block. */
 export const CashAndCardPickedByTile: Story = {
   render: () => (
     <PaymentPanelHarness
@@ -333,7 +333,7 @@ export const CashAndCardPickedByTile: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const addPayment = canvas.getByRole("button", { name: "+ paiement" });
+    const addPayment = canvas.getByRole("button", { name: "Ajouter un paiement" });
 
     const first = paymentRow(canvas, 1);
     await userEvent.click(first.getByRole("button", { name: "Espèces" }));
@@ -342,7 +342,7 @@ export const CashAndCardPickedByTile: Story = {
 
     await userEvent.click(addPayment);
     const second = paymentRow(canvas, 2);
-    // A Payment added with "+ paiement" starts with no mode and no amount. With no amount it
+    // A Payment added with "Ajouter un paiement" starts with no mode and no amount. With no amount it
     // needs no mode: the button still reads the shortfall, not "Choisir un mode de paiement".
     await expect(pressedTiles(second)).toEqual([]);
     await expect(second.getByLabelText(/Montant/i)).toHaveValue(null);
@@ -397,7 +397,7 @@ export const ThreeModesReadPaiementMixte: Story = {
     const canvas = within(canvasElement);
     await expectSubmitButton(canvas, "Montant insuffisant", "disabled");
 
-    await userEvent.click(canvas.getByRole("button", { name: "+ paiement" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Ajouter un paiement" }));
     const third = paymentRow(canvas, 3);
     await userEvent.click(third.getByRole("button", { name: "Chèque" }));
     await typeAmount(third, "5");
@@ -564,7 +564,7 @@ export const TillBackToEmptyPaymentAfterSale: Story = {
     await expect(pressedTiles(first)).toEqual([]);
     await userEvent.click(first.getByRole("button", { name: "Espèces" }));
     await typeAmount(first, "20");
-    await userEvent.click(canvas.getByRole("button", { name: "+ paiement" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Ajouter un paiement" }));
     const second = paymentRow(canvas, 2);
     await userEvent.click(second.getByRole("button", { name: "Carte bancaire" }));
     await typeAmount(second, String(roundCurrency(due - 20)));
