@@ -5,6 +5,7 @@ import { useDebouncer } from "@tanstack/react-pacer";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { RECURRENCE_PATTERNS } from "../../../constants/recurrencePatterns";
+import { TASK_CATEGORIES } from "../../../constants/taskCategories";
 import { TASK_PRIORITIES } from "../../../constants/taskPriorities";
 import type { StoreModel } from "../../../interfaces/Models";
 import { FormInput, FormSelect } from "../FormBase";
@@ -95,6 +96,20 @@ export const CustomTaskFiltersForm = ({
         </Grid>
 
         <Grid size={{ xs: 12, md: 3 }}>
+          <FormSelect control={filters.control} name="category" label="Catégorie">
+            <MenuItem value="all">Toutes les catégories</MenuItem>
+            {TASK_CATEGORIES.map((category) => (
+              <MenuItem key={category.value} value={category.value}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                  {category.icon}
+                  {category.label}
+                </Box>
+              </MenuItem>
+            ))}
+          </FormSelect>
+        </Grid>
+
+        <Grid size={{ xs: 12, md: 2 }}>
           <FormSelect control={filters.control} name="store_id" label="Magasin">
             <MenuItem value="">Tous les magasins</MenuItem>
             {stores.map((store) => (

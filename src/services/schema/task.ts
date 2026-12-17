@@ -43,6 +43,7 @@ export type TaskFormValues = z.input<typeof taskFormSchema>;
 export const customTaskFilterFormSchema =z.object({
   search: z.string().trim().optional(),
   store_id: z.union([idSchema(), z.literal("")]),
+  category: z.enum(["all", ...TASK_CATEGORIES]),
   priority: z.enum(PRIORITY_FILTER_VALUES),
   recurrence: z.enum(RECURRENCE_FILTER_VALUES),
 });
@@ -52,6 +53,7 @@ export type CustomTaskFilterFormValues = z.infer<typeof customTaskFilterFormSche
 export const CUSTOM_TASK_FILTER_FORM_DEFAULTS: CustomTaskFilterFormValues = {
   search: "",
   store_id: "",
+  category: "custom",
   priority: "all",
   recurrence: "all",
 };
