@@ -1,5 +1,5 @@
 import { Avatar, type SxProps, type Theme } from "@mui/material";
-import { employeeColor, employeeInitials, employeeName, type Employee } from "./index";
+import { employeeColor, employeeInitials, employeeName, type Employee } from "./employee";
 
 export type EmployeeAvatarSize = "small" | "medium" | "large";
 
