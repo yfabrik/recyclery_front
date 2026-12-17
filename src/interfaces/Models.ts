@@ -27,7 +27,10 @@ import type {
   SalesTransactionDto,
   TransactionPaymentDto,
 } from "@recyclerie/api/responses/salesTransactions";
-import type { AuthUserDto } from "@recyclerie/api/responses/auth";
+import type {
+  AuthUserDto,
+  ProfileUserDto,
+} from "@recyclerie/api/responses/auth";
 import type { GiftCardDto } from "@recyclerie/api/responses/giftCards";
 
 interface BaseModel {
@@ -75,8 +78,11 @@ export type TransactionModel = SalesTransactionDto;
 
 export type TransactionPayment = TransactionPaymentDto;
 
-/** Logged-in user from auth endpoints (subset of UserDto). */
-export type AuthUserModel = AuthUserDto;
+/**
+ * Logged-in User. Login and registration return only the AuthUserDto fields;
+ * the others arrive with their profile.
+ */
+export type AuthUserModel = AuthUserDto & Partial<ProfileUserDto>;
 
 export type GiftCardModel = GiftCardDto;
 

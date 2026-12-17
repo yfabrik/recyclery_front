@@ -17,6 +17,7 @@ import {
   register as registerApi,
 } from "../services/api/auth";
 import axiosInstance from "../services/api/axios";
+import type { AuthSessionDto } from "@recyclerie/api/responses/auth";
 import type { AuthUserModel } from "../interfaces/Models";
 import type { ProfileFormPayload } from "../services/mapper/profile";
 
@@ -154,22 +155,27 @@ export const AuthProvider = ({ children }: AuthProps) => {
     }
   };
 
+  /**
+   * Opens the session, then completes its User from their profile. If the
+   * profile cannot be read, the session stays with what login returned.
+   */
+  const startSession = async (session: AuthSessionDto) => {
+    localStorage.setItem("token", session.token);
+    setupAxiosInterceptors(session.token);
+    setUser(session.user);
+
+    try {
+      const response = await getProfile();
+      setUser(response.data.data.user);
+    } catch (error) {
+      console.error("Erreur récupération profil:", error);
+    }
+  };
+
   const login = async (email: string, password: string) => {
     try {
       const response = await loginApi({ email, password });
-      const session = response.data.data;
-      localStorage.setItem("token", session.token);
-      setupAxiosInterceptors(session.token);
-      setUser(session.user);
-
-      try {
-        const profileResponse = await getProfile();
-        const profile = profileResponse.data.data;
-        void profile.permissions;
-        void profile.permissionsByModule;
-      } catch (permError) {
-        console.error("Erreur récupération permissions:", permError);
-      }
+      await startSession(response.data.data);
 
       toast.success(getApiSuccessMessage(response, "Connexion réussie !"));
       return { success: true };
@@ -187,11 +193,7 @@ export const AuthProvider = ({ children }: AuthProps) => {
   }) => {
     try {
       const response = await registerApi({ ...userData, role: "employee" });
-      const session = response.data.data;
-
-      localStorage.setItem("token", session.token);
-      setupAxiosInterceptors(session.token);
-      setUser(session.user);
+      await startSession(response.data.data);
 
       toast.success(getApiSuccessMessage(response, "Inscription réussie !"));
       return { success: true };
