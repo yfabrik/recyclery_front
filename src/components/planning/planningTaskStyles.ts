@@ -1,10 +1,7 @@
 import type { SxProps, Theme } from "@mui/material";
 import { amber, blue, green, lightGreen, orange, purple } from "@mui/material/colors";
 import { alpha } from "@mui/material/styles";
-import {
-  TASK_CATEGORY_VALUES,
-  type TaskCategoryValue,
-} from "../../constants/taskCategories";
+import type { TaskCategoryValue } from "../../constants/taskCategories";
 
 export type TaskVariant = "opening" | "presence" | "default" | "collection";
 
@@ -131,13 +128,6 @@ export const categoryStyles: Record<CategoryKey, CategoryStyle> = {
   }),
   custom: buildCategoryStyle(categoryPalette.custom),
   collection: buildCategoryStyle(categoryPalette.collection),
-};
-
-const CATEGORY_KEYS: CategoryKey[] = [...TASK_CATEGORY_VALUES];
-
-export const getCategoryKey = (schedule: { category: string }): CategoryKey => {
-  const c = schedule.category;
-  return CATEGORY_KEYS.includes(c as CategoryKey) ? (c as CategoryKey) : "custom";
 };
 
 export const getTaskVariant = (schedule: { category: string }): TaskVariant =>

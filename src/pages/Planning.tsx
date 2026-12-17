@@ -463,7 +463,7 @@ const Planning = () => {
           onViewModeChange={setViewMode}
           selectedDate={selectedDate}
           onDateChange={setSelectedDate}
-          onNewTask={() => handleOpenDialog()}
+          onNewTask={() => handleOpenDialog(null, selectedDate)}
         />
         {viewMode === "week" && (
           <Box sx={{ mb: 2 }}>

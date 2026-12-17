@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, fn, userEvent, within } from "storybook/test";
 import type { TaskModel } from "../../interfaces/Models";
 import { EMPLOYEES, makeTask } from "../../stories/fixtures/employeeDay";
 import { DayView } from "./DayView";
@@ -24,10 +24,13 @@ const sampleSchedules: TaskModel[] = [
 ];
 
 const handlers = {
-  handleAssignEmployeesToTask: () => {},
-  handleOpenDialog: () => {},
-  handleDeleteTask: () => {},
+  handleAssignEmployeesToTask: fn(),
+  handleOpenDialog: fn(),
+  handleDeleteTask: fn(),
 };
+
+/** Where a bar is drawn: its line is set by a style sheet, not by an inline style. */
+const topOf = (element: HTMLElement) => element.getBoundingClientRect().top;
 
 const meta = {
   title: "Planning/DayView",
@@ -56,10 +59,10 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const screen = within(canvasElement);
-    const top = (await screen.findByRole("button", { name: /^Ouverture magasin/ })).style.top;
-    const overlapping = (await screen.findByRole("button", { name: /^Inventaire/ })).style.top;
+    const first = await screen.findByRole("button", { name: /^Ouverture magasin/ });
+    const overlapping = await screen.findByRole("button", { name: /^Inventaire/ });
 
-    await expect(overlapping).not.toBe(top);
+    await expect(topOf(overlapping)).toBeGreaterThan(topOf(first));
   },
 };
 
@@ -75,7 +78,45 @@ export const BackToBackShareALine: Story = {
     const morning = await screen.findByRole("button", { name: /^Matin/ });
     const afternoon = await screen.findByRole("button", { name: /^Après-midi/ });
 
-    await expect(afternoon.style.top).toBe(morning.style.top);
+    await expect(topOf(afternoon)).toBe(topOf(morning));
+  },
+};
+
+const oneTask = [task({ id: 1, name: "Vente", from: [9], to: [17] }, { Employees: team })];
+
+/** Enter and Space on a bar's button run that button, not the bar's own "edit". */
+export const KeyboardRunsTheFocusedAction: Story = {
+  args: { schedules: oneTask },
+  play: async ({ canvasElement, args }) => {
+    const screen = within(canvasElement);
+
+    (await screen.findByRole("button", { name: "Supprimer Vente" })).focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(args.handleDeleteTask).toHaveBeenCalledTimes(1);
+
+    screen.getByRole("button", { name: "Affecter des employés à Vente" }).focus();
+    await userEvent.keyboard(" ");
+    await expect(args.handleAssignEmployeesToTask).toHaveBeenCalledTimes(1);
+    await expect(args.handleOpenDialog).not.toHaveBeenCalled();
+
+    screen.getByRole("button", { name: /^Vente,/ }).focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(args.handleOpenDialog).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** The tooltip hangs over the row, whose click creates a Task: a click on it must stay there. */
+export const ClickingTheTooltipDoesNothing: Story = {
+  args: { schedules: oneTask },
+  play: async ({ canvasElement, args }) => {
+    const screen = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+
+    await userEvent.hover(await screen.findByRole("button", { name: /^Vente,/ }));
+    const tooltip = await body.findByRole("tooltip", {}, { timeout: 3000 });
+    await userEvent.click(tooltip.firstElementChild ?? tooltip);
+
+    await expect(args.handleOpenDialog).not.toHaveBeenCalled();
   },
 };
 

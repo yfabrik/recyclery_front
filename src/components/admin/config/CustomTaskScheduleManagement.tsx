@@ -66,10 +66,8 @@ import {
 import { CustomTaskFiltersForm } from "../../forms/filters/CustomTaskFiltersForm";
 import { PlaningForm } from "../../forms/planningForm";
 import { Loading } from "../../Loading";
-import {
-  categoryStyles,
-  getCategoryKey,
-} from "../../planning/planningTaskStyles";
+import { getCategoryKey } from "../../../constants/taskCategories";
+import { categoryStyles } from "../../planning/planningTaskStyles";
 
 const SCHEDULES_KEY = ["schedules"] as const;
 

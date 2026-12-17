@@ -3,6 +3,7 @@ import { Box, IconButton, Paper, Tooltip, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import type { MinuteWindow } from "@recyclerie/api/domain/timeRange";
 import { useMemo } from "react";
+import { getCategoryKey } from "../../constants/taskCategories";
 import { getTaskPriorityLabel } from "../../constants/taskPriorities";
 import { getTaskStatusLabel } from "../../constants/taskStatuses";
 import type { TaskModel } from "../../interfaces/Models";
@@ -10,7 +11,7 @@ import { toIsoDate } from "../../services/dateService";
 import { dayStripBounds, formatWindow, hourTicks } from "./employeeDay/dayModel";
 import { formatMinutes } from "./taskAssignment/geometry";
 import { groupActivityRows, type ActivityRow, type DayBar } from "./dayView/layout";
-import { calendarTaskStyles, categoryStyles, getCategoryKey, getTaskVariant } from "./planningTaskStyles";
+import { calendarTaskStyles, categoryStyles, getTaskVariant } from "./planningTaskStyles";
 
 interface DayViewProps {
   schedules: TaskModel[];
@@ -27,10 +28,10 @@ const MIN_BAR_PERCENT = 2;
 
 const isDone = (task: TaskModel) => task.status === "completed" || task.status === "cancelled";
 
-const describe = (task: TaskModel, window: MinuteWindow) =>
+const tooltipText = (task: TaskModel, taskWindow: MinuteWindow) =>
   [
     task.name,
-    `${formatWindow(window)} · ${task.Recyclery?.name ?? "Sans magasin"}`,
+    `${formatWindow(taskWindow)} · ${task.Recyclery?.name ?? "Sans magasin"}`,
     [getTaskStatusLabel(task.status), task.priority ? getTaskPriorityLabel(task.priority) : null]
       .filter(Boolean)
       .join(" · "),
@@ -123,10 +124,10 @@ const ActivityRowView = ({ row, ticks, percent, onAdd, onEdit, onDelete, onAssig
         </Box>
         <Typography variant="caption" color="text.secondary" component="div">
           {row.subtitle}
-          {row.unstaffed > 0 && (
+          {row.unassigned > 0 && (
             <Box component="span" sx={{ color: "error.main" }}>
               {" "}
-              · {row.unstaffed} sans personne
+              · {row.unassigned} sans personne
             </Box>
           )}
         </Typography>
@@ -174,7 +175,7 @@ interface TaskBarProps {
 }
 
 const TaskBar = ({ bar, left, width, onEdit, onDelete, onAssign }: TaskBarProps) => {
-  const { task, window, lane } = bar;
+  const { task, window: taskWindow, lane } = bar;
   const accent = calendarTaskStyles[getTaskVariant(task)].iconColor;
   const textColor = categoryStyles[getCategoryKey(task)].taskCss.color;
   const employees = task.Employees ?? [];
@@ -184,13 +185,20 @@ const TaskBar = ({ bar, left, width, onEdit, onDelete, onAssign }: TaskBarProps)
   };
 
   return (
-    <Tooltip title={<span style={{ whiteSpace: "pre-line" }}>{describe(task, window)}</span>} enterDelay={600}>
+    <Tooltip
+      title={<span style={{ whiteSpace: "pre-line" }}>{tooltipText(task, taskWindow)}</span>}
+      enterDelay={600}
+      // React bubbles a portal's clicks to the row, which would create a Task.
+      slotProps={{ popper: { onClick: (event: React.MouseEvent) => event.stopPropagation() } }}
+    >
       <Box
         role="button"
         tabIndex={0}
-        aria-label={`${task.name}, ${formatWindow(window)}`}
+        aria-label={`${task.name}, ${formatWindow(taskWindow)}`}
         onClick={stop(() => onEdit(task))}
         onKeyDown={(event) => {
+          // Keys pressed on the bar's own buttons belong to them.
+          if (event.target !== event.currentTarget) return;
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
             onEdit(task);
@@ -220,7 +228,7 @@ const TaskBar = ({ bar, left, width, onEdit, onDelete, onAssign }: TaskBarProps)
           {task.name}
         </Box>
         <Box sx={{ color: "text.secondary", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-          {formatWindow(window)}
+          {formatWindow(taskWindow)}
         </Box>
         <Box sx={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           {employees.length === 0 ? (
