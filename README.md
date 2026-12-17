@@ -114,7 +114,24 @@ docker build \
   -t recyclerie-front .
 ```
 
-Le workflow GitHub Actions (`.github/workflows/docker.yml`) construit et pousse l'image vers `ghcr.io` à chaque push sur `main` modifiant `src/**`.
+Le workflow GitHub Actions (`.github/workflows/docker.yml`) construit et pousse l'image vers `ghcr.io` :
+
+| Push | Tags de l'image |
+| --- | --- |
+| branche `main` (modifiant `src/**`, `package.json` ou `Dockerfile`) | `:main` |
+| tag `vX.Y.Z` | `:X.Y.Z` et `:latest` |
+
+### Publier une version
+
+Depuis `main`, sans modifications en cours :
+
+```bash
+npm run release:patch   # 1.1.0 -> 1.1.1 (corrections)
+npm run release:minor   # 1.1.0 -> 1.2.0 (fonctionnalités)
+npm run release:major   # 1.1.0 -> 2.0.0 (changements incompatibles)
+```
+
+Chaque commande met à jour `package.json`, crée le commit et le tag `vX.Y.Z`, puis pousse les deux. La CI publie alors `:X.Y.Z` et déplace `:latest` dessus. Le build échoue si le tag ne correspond pas à `package.json` : ne créez pas de tag de version à la main. Déployez `:latest`, ou `:X.Y.Z` pour rester sur une version précise. Le scan de sécurité (`security.yml`) analyse `:latest`.
 
 ## Structure du projet
 
