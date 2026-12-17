@@ -39,7 +39,7 @@ interface CategoryPalette {
   chipBorder: string;
 }
 
-const categoryPalette: Record<CategoryKey, CategoryPalette> = {
+export const categoryPalette: Record<CategoryKey, CategoryPalette> = {
   vente: {
     main: green[500],
     text: green[800],

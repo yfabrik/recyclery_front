@@ -7,6 +7,7 @@ import {
 import { Box } from "@mui/material";
 import { timeSlotOfMinutes, type WorkdayTimeSlotValue } from "../../constants/workdayTimeSlots";
 import type { TaskModel } from "../../interfaces/Models";
+import { categoryPalette } from "./planningTaskStyles";
 import WeekTaskSection, {
   TaskCard,
   TaskCardContent,
@@ -67,9 +68,9 @@ const WeekViewSections = ({
         }
         chipLabel={`${filteredSchedules("vente", "morning").length + filteredSchedules("vente", "afternoon").length
           } tâches`}
-        chipSx={{ bgcolor: "#e8f5e8", color: "#4caf50", fontWeight: "bold" }}
-        cardColor="#4caf50"
-        borderColor="#4caf50"
+        chipSx={{ bgcolor: categoryPalette.vente.chipBg, color: categoryPalette.vente.main, fontWeight: "bold" }}
+        cardColor={categoryPalette.vente.main}
+        borderColor={categoryPalette.vente.main}
         rowLabels={["MATIN", "APRÈS-MIDI"]}
       >
         {weekDays.map((day) => {
@@ -86,7 +87,7 @@ const WeekViewSections = ({
               key={`m-${day.toISOString()}`}
               day={day}
               dayName={day.toLocaleString(undefined, { weekday: "long" })}
-              cardColor="#4caf50"
+              cardColor={categoryPalette.vente.main}
               emptyText="Aucune tâche"
             >
               {daySchedules.map((schedule, j) => (
@@ -115,7 +116,7 @@ const WeekViewSections = ({
               key={`a-${day.toISOString()}`}
               day={day}
               dayName={day.toLocaleString(undefined, { weekday: "long" })}
-              cardColor="#4caf50"
+              cardColor={categoryPalette.vente.main}
               emptyText="Aucune tâche"
             >
               {daySchedules.map((schedule, j) => (
@@ -140,9 +141,9 @@ const WeekViewSections = ({
           </>
         }
         chipLabel={`${filteredSchedules("point", "morning").length + filteredSchedules("point", "afternoon").length} présences`}
-        chipSx={{ bgcolor: "#fff3e0", color: "#ff9800", fontWeight: "bold" }}
-        cardColor="#ff9800"
-        borderColor="#ff9800"
+        chipSx={{ bgcolor: categoryPalette.point.chipBg, color: categoryPalette.point.main, fontWeight: "bold" }}
+        cardColor={categoryPalette.point.main}
+        borderColor={categoryPalette.point.main}
         rowLabels={["MATIN", "APRÈS-MIDI"]}
       >
         {weekDays.map((day) => {
@@ -161,7 +162,7 @@ const WeekViewSections = ({
               key={`m-${day.toISOString()}`}
               day={day}
               dayName={day.toLocaleString(undefined, { weekday: "long" })}
-              cardColor="#ff9800"
+              cardColor={categoryPalette.point.main}
               emptyText="Aucune présence"
             >
               {daySchedules.map((schedule, j) => {
@@ -195,7 +196,7 @@ const WeekViewSections = ({
               key={`a-${day.toISOString()}`}
               day={day}
               dayName={day.toLocaleString(undefined, { weekday: "long" })}
-              cardColor="#ff9800"
+              cardColor={categoryPalette.point.main}
               emptyText="Aucune présence après-midi"
             >
               {daySchedules.map((schedule, j) => {
@@ -222,9 +223,9 @@ const WeekViewSections = ({
           </>
         }
         chipLabel={`${filteredSchedules("custom", "morning").length + filteredSchedules("custom", "afternoon").length} tâches`}
-        chipSx={{ bgcolor: "#e3f2fd", color: "#2196f3", fontWeight: "bold" }}
-        cardColor="#2196f3"
-        borderColor="#2196f3"
+        chipSx={{ bgcolor: categoryPalette.custom.chipBg, color: categoryPalette.custom.main, fontWeight: "bold" }}
+        cardColor={categoryPalette.custom.main}
+        borderColor={categoryPalette.custom.main}
         // showAddButton
         // onAddClick={(day) => handleOpenDialog(null, day)}
         rowLabels={["MATIN", "APRÈS-MIDI"]}
@@ -245,7 +246,7 @@ const WeekViewSections = ({
               key={`m-${day.toISOString()}`}
               day={day}
               dayName={day.toLocaleString(undefined, { weekday: "long" })}
-              cardColor="#2196f3"
+              cardColor={categoryPalette.custom.main}
               emptyText="Aucune tâche matin"
               showAddButton
               onAddClick={(day) => handleOpenDialog(null, day)}
@@ -281,7 +282,7 @@ const WeekViewSections = ({
               key={`a-${day.toISOString()}`}
               day={day}
               dayName={day.toLocaleString(undefined, { weekday: "long" })}
-              cardColor="#2196f3"
+              cardColor={categoryPalette.custom.main}
               emptyText="Aucune tâche après-midi"
               showAddButton
               onAddClick={(day) => handleOpenDialog(null, day)}
@@ -310,9 +311,9 @@ const WeekViewSections = ({
           </>
         }
         chipLabel={`${filteredSchedules("collection", "morning").length + filteredSchedules("collection", "afternoon").length} lieux de collecte`}
-        chipSx={{ bgcolor: "#f3e5f5", color: "#9c27b0", fontWeight: "bold" }}
-        cardColor="#9c27b0"
-        borderColor="#9c27b0"
+        chipSx={{ bgcolor: categoryPalette.collection.chipBg, color: categoryPalette.collection.main, fontWeight: "bold" }}
+        cardColor={categoryPalette.collection.main}
+        borderColor={categoryPalette.collection.main}
         rowLabels={["MATIN", "APRÈS-MIDI"]}
       >
         {weekDays.map((day) => {
@@ -331,7 +332,7 @@ const WeekViewSections = ({
               key={`m-${day.toISOString()}`}
               day={day}
               dayName={day.toLocaleString(undefined, { weekday: "long" })}
-              cardColor="#9c27b0"
+              cardColor={categoryPalette.collection.main}
               emptyText="Aucun lieu de collecte"
             >
               {daySchedules.map((schedule, j) => {
@@ -365,7 +366,7 @@ const WeekViewSections = ({
               key={`a-${day.toISOString()}`}
               day={day}
               dayName={day.toLocaleString(undefined, { weekday: "long" })}
-              cardColor="#9c27b0"
+              cardColor={categoryPalette.collection.main}
               emptyText="Aucun lieu de collecte"
             >
               {daySchedules.map((schedule, j) => {
