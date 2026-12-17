@@ -110,7 +110,7 @@ export type CartItem = z.infer<typeof itemSchema>;
  */
 export type PaymentSplitValues = CartFormValues["payment_splits"][number];
 
-/** A new Payment (fresh till, after a Sale, "+ paiement"): no Payment method and an empty amount. */
+/** A new Payment (fresh till, after a Sale, "Ajouter un paiement"): no Payment method and an empty amount. */
 export const emptyPaymentSplit = (): PaymentSplitValues => ({
   method: null,
   amount: "",

@@ -5,8 +5,10 @@ import {
   Button,
   Grid,
   Paper,
-  Switch,
+  Stack,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 import type {
@@ -123,56 +125,46 @@ export const PaymentPanel = ({
           removePayment={removePayment}
           readOnly={readOnly}
         />
-        <Grid size={{ xs: 10 }}>
-          <Typography variant="subtitle2" sx={{ mb: 1 }}>
-            Promotion globale panier
-          </Typography>
-          <Box sx={{ display: "flex", gap: 1 }}>
-            <Box
-              sx={{
-                width: "50%",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Box
-                sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  height: "100%",
-                  width: "100%",
-                }}
-              >
-                <Typography variant="body2">% </Typography>
-                <Switch
-                  checked={safeGlobalPromotion.type === "fixed"}
-                  disabled={readOnly}
-                  onChange={(_, checked) =>
-                    setValue(
-                      "global_promotion.type",
-                      checked ? "fixed" : "percent",
-                      { shouldDirty: true, shouldValidate: true },
-                    )
-                  }
-                  size="small"
-                />
-                <Typography variant="body2">€</Typography>
-              </Box>
-            </Box>
-            <Box sx={{ width: "50%" }}>
+        <Grid size={{ xs: 12 }}>
+          <Stack spacing={2}>
+            <Box sx={{ display: "flex", gap: 1 }}>
               <FormNumber
-                label="Valeur"
+                label="Remise globale"
                 control={control}
                 name="global_promotion.value"
-                extra={{
-                  size: "small",
-                  disabled: readOnly,
-                }}
+                extra={{ size: "small", disabled: readOnly }}
               />
+              <ToggleButtonGroup
+                exclusive
+                size="small"
+                color="primary"
+                aria-label="Type de remise"
+                value={safeGlobalPromotion.type}
+                disabled={readOnly}
+                // null when the pressed button is clicked again: keep the type.
+                onChange={(_, type) =>
+                  type &&
+                  setValue("global_promotion.type", type, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
+              >
+                <ToggleButton value="percent" sx={{ px: 2 }}>
+                  %
+                </ToggleButton>
+                <ToggleButton value="fixed" sx={{ px: 2 }}>
+                  €
+                </ToggleButton>
+              </ToggleButtonGroup>
             </Box>
-          </Box>
+            <FormInput
+              control={control}
+              label="Code postal"
+              name="customer_postal_code"
+              extra={{ size: "small", disabled: readOnly }}
+            />
+          </Stack>
         </Grid>
         {paymentBalance.change > 0 && (
           <Grid size={{ xs: 12 }}>
@@ -196,14 +188,6 @@ export const PaymentPanel = ({
           </Typography>
         </Grid>
 
-        <Grid size={{ xs: 12, md: 6 }}>
-          <FormInput
-            control={control}
-            label="Code Postal"
-            name="customer_postal_code"
-            extra={{ disabled: readOnly }}
-          />
-        </Grid>
         <Grid size={{ xs: 12 }}></Grid>
       </Grid>
       {!readOnly && showSubmitButton && (

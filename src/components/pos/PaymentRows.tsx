@@ -1,8 +1,9 @@
-import { Close, Euro } from "@mui/icons-material";
+import { Add, Close, Euro } from "@mui/icons-material";
 import {
   Box,
   Button,
   Chip,
+  Divider,
   Grid,
   IconButton,
   Typography,
@@ -36,8 +37,9 @@ interface PaymentRowsProps {
 /**
  * The Payments of a Sale: the "Paiements" heading, one row per Payment
  * (Payment method tiles, or the Store credit chip on a gift-card row, then the
- * amount and the remove button) and the "+ paiement" button. Read-only, one chip
- * per Payment instead.
+ * amount and, when there are several Payments, the remove button), then the
+ * "Ajouter un paiement" button and a separator. Read-only, one chip per Payment
+ * instead.
  *
  * No Payment method is pre-selected: while a Payment with an amount has none, the
  * heading asks the cashier to choose it.
@@ -109,56 +111,57 @@ export const PaymentRows = ({
             ) : (
               <PaymentMethodTiles index={index} />
             )}
+            {/* The margin sits on the row, so the remove button centres on the input. */}
             <Box
               sx={{
                 display: "flex",
                 gap: 1,
-                alignItems: "flex-start",
-                mt: 1,
+                alignItems: "center",
+                mt: 2,
+                mb: 1,
               }}
             >
-              <Box sx={{ flex: 1 }}>
-                <FormNumber
-                  label="Montant (€)"
-                  control={control}
-                  name={`payment_splits.${index}.amount`}
-                  extra={{
-                    size: "small",
-                    disabled: isGiftCard,
-                    slotProps: {
-                      input: {
-                        startAdornment: (
-                          <Euro sx={{ mr: 1, color: "text.secondary" }} />
-                        ),
-                      },
+              <FormNumber
+                label="Montant (€)"
+                control={control}
+                name={`payment_splits.${index}.amount`}
+                extra={{
+                  size: "small",
+                  disabled: isGiftCard,
+                  slotProps: {
+                    input: {
+                      startAdornment: (
+                        <Euro sx={{ mr: 1, color: "text.secondary" }} />
+                      ),
                     },
-                  }}
-                />
-              </Box>
-              <IconButton
-                color="error"
-                aria-label={`Retirer le paiement ${index + 1}`}
-                onClick={() => removePayment(index)}
-                disabled={paymentFields.length <= 1}
-                sx={{ mt: 0.5 }}
-                size="small"
-              >
-                <Close />
-              </IconButton>
+                  },
+                }}
+              />
+              {/* A lone Payment cannot be removed: its amount takes the full width. */}
+              {paymentFields.length > 1 && (
+                <IconButton
+                  color="error"
+                  aria-label={`Retirer le paiement ${index + 1}`}
+                  onClick={() => removePayment(index)}
+                >
+                  <Close />
+                </IconButton>
+              )}
             </Box>
           </Grid>
         );
       })}
       <Grid size={{ xs: 12 }}>
         <Button
-          variant="outlined"
           size="small"
           type="button"
-          fullWidth
+          startIcon={<Add />}
           onClick={() => appendPayment(emptyPaymentSplit())}
         >
-          + paiement
+          Ajouter un paiement
         </Button>
+        {/* With the grid spacing below, the same room on both sides. */}
+        <Divider sx={{ mt: 3, mb: 1 }} />
       </Grid>
     </>
   );
