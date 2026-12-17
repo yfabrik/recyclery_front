@@ -60,6 +60,10 @@ export const TASK_CATEGORY_VALUES = TASK_CATEGORIES.map(
 export const getTaskCategory = (value: string) =>
   TASK_CATEGORIES.find((category) => category.value === value);
 
+/** A Task's category, or "custom" for one the app does not know. */
+export const getCategoryKey = (task: { category: string }): TaskCategoryValue =>
+  TASK_CATEGORY_VALUES.find((value) => value === task.category) ?? "custom";
+
 export const getTaskCategoryLabel = (category: TaskCategoryValue | string) =>
   getTaskCategory(category)?.label ?? category;
 

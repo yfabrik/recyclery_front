@@ -18,10 +18,8 @@ import {
 import React, { type ReactNode } from "react";
 import { EmployeeAvatar, employeeName } from "../../../employee";
 import type { TaskModel } from "../../../interfaces/Models";
-import {
-  categoryStyles as sharedCategoryStyles,
-  getCategoryKey,
-} from "../planningTaskStyles";
+import { getCategoryKey } from "../../../constants/taskCategories";
+import { categoryStyles as sharedCategoryStyles } from "../planningTaskStyles";
 import { formatTime } from "../../../services/dateService";
 
 // Extended schedule interface with additional fields used in the component

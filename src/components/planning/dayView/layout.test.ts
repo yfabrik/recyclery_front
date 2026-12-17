@@ -82,7 +82,7 @@ describe("groupActivityRows", () => {
       makeTask({ id: 2, name: "Tri bis", from: [8], to: [10] }),
     ]);
 
-    expect(row?.unstaffed).toBe(2);
+    expect(row?.unassigned).toBe(2);
   });
 
   it("stacks overlapping tasks of a row on separate lines", () => {

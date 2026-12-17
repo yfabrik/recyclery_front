@@ -13,7 +13,7 @@ import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { apiError, installFakeServer, ok, restoreAxios } from "../stories/fakeAxios";
 import { EMPLOYEES, karimDay, makeTask } from "../stories/fixtures/employeeDay";
 import { mockStores } from "../stories/fixtures/stores";
-import { getWeekRangeFromDate, WEEKDAYS_MONDAY_FIRST } from "../services/dateService";
+import { dayjs, getWeekRangeFromDate, WEEKDAYS_MONDAY_FIRST } from "../services/dateService";
 import Planning from "./Planning";
 
 const CREATED = isoDateTimeSchema("date").parse("2026-01-01T00:00:00.000Z");
@@ -193,5 +193,23 @@ export const ViewSelectorStaysInPlace: Story = {
       await userEvent.click(canvas.getByRole("button", { name }));
       await expect(selectorTop()).toBe(inWeekView);
     }
+  },
+};
+
+/** A day opened from the month view is the date a new Task starts on. */
+export const NewTaskStartsOnTheShownDay: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    // A day of the current month that is not today.
+    const day = dayjs().date(dayjs().date() === 10 ? 11 : 10);
+    const cell = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(day.toDate());
+
+    await userEvent.click(canvas.getByRole("button", { name: "Calendrier" }));
+    await userEvent.click(await canvas.findByRole("button", { name: new RegExp(`^${cell},`) }));
+    await userEvent.click(canvas.getByRole("button", { name: "Nouvelle Tâche" }));
+
+    const dialog = await body.findByRole("dialog");
+    await expect(within(dialog).getByDisplayValue(day.format("DD/MM/YYYY"))).toBeInTheDocument();
   },
 };

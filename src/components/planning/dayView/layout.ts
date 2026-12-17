@@ -1,8 +1,8 @@
 import { overlap, type MinuteWindow } from "@recyclerie/api/domain/timeRange";
 import type { TaskDto } from "@recyclerie/api/responses/tasks";
-import { getTaskCategoryLabel, TASK_CATEGORY_VALUES } from "../../../constants/taskCategories";
+import { getCategoryKey, getTaskCategoryLabel, TASK_CATEGORY_VALUES } from "../../../constants/taskCategories";
 import { taskMinuteWindow } from "../employeeDay/dayModel";
-import { getCategoryKey, type CategoryKey } from "../planningTaskStyles";
+import type { CategoryKey } from "../planningTaskStyles";
 
 /**
  * Puts each item on the first line where it overlaps nobody, trying line 0, then 1, then 2...
@@ -45,7 +45,7 @@ export interface ActivityRow {
   bars: DayBar[];
   laneCount: number;
   /** Tasks of the row with nobody assigned. */
-  unstaffed: number;
+  unassigned: number;
 }
 
 const rowKeyOf = (task: TaskDto, category: CategoryKey): string =>
@@ -55,7 +55,7 @@ const rowKeyOf = (task: TaskDto, category: CategoryKey): string =>
 
 /** The day's tasks as rows (one per activity), each task already placed on a line. */
 export const groupActivityRows = (tasks: readonly TaskDto[]): ActivityRow[] => {
-  const groups = new Map<string, { head: Omit<ActivityRow, "bars" | "laneCount" | "unstaffed">; tasks: TaskDto[] }>();
+  const groups = new Map<string, { head: Omit<ActivityRow, "bars" | "laneCount" | "unassigned">; tasks: TaskDto[] }>();
 
   for (const task of tasks) {
     const category = getCategoryKey(task);
@@ -86,7 +86,7 @@ export const groupActivityRows = (tasks: readonly TaskDto[]): ActivityRow[] => {
         ...head,
         bars: items,
         laneCount,
-        unstaffed: rowTasks.filter((task) => !task.Employees?.length).length,
+        unassigned: rowTasks.filter((task) => !task.Employees?.length).length,
       };
     })
     .sort(

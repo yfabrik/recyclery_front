@@ -1,8 +1,7 @@
 import type { IsoDate } from "@recyclerie/api/primitives/zod";
 import { eachIsoDate } from "@recyclerie/api/domain/date";
 import { toIsoDate } from "../dateService";
-import { TASK_CATEGORY_VALUES, type TaskCategoryValue } from "../../constants/taskCategories";
-import { getCategoryKey } from "../../components/planning/planningTaskStyles";
+import { getCategoryKey, TASK_CATEGORY_VALUES, type TaskCategoryValue } from "../../constants/taskCategories";
 
 /** A month grid is always six Monday-first weeks. */
 const MONTH_GRID_DAYS = 42;
