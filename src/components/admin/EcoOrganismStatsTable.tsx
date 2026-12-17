@@ -49,13 +49,16 @@ const getSourceLabel = (value?: string) => {
   return getArrivalSourceLabel(value);
 };
 
-const getCategoryGroupKey = (row: EcoOrganismStatsRow, metricSource: EcoOrgMetricSource) =>
+// Groups rows across all categories, e.g. to compute a "Toutes" grand total line.
+const getParentGroupKey = (row: EcoOrganismStatsRow, metricSource: EcoOrgMetricSource) =>
   [
     row.ecoOrganism,
     row.quarter,
     metricSource === "quarterIn" ? row.sourceType || "—" : "",
-    row.category,
   ].join("::");
+
+const getCategoryGroupKey = (row: EcoOrganismStatsRow, metricSource: EcoOrgMetricSource) =>
+  [getParentGroupKey(row, metricSource), row.category].join("::");
 
 export const EcoOrganismStatsTable: React.FC<EcoOrganismStatsTableProps> = ({
   rows,
@@ -95,14 +98,24 @@ export const EcoOrganismStatsTable: React.FC<EcoOrganismStatsTableProps> = ({
     current.quantity += row.quantity ?? 0;
     acc.set(key, current);
     return acc;
-  }, new Map<string, {
-    ecoOrganism: string;
-    quarter: string;
-    sourceType?: string;
-    category: string;
-    weightKg: number;
-    quantity: number;
-  }>());
+  }, new Map<string, Omit<EcoOrganismStatsRow, "subcategory" | "quantity"> & { quantity: number }>());
+
+  const parentTotals = rows.reduce((acc, row) => {
+    const key = getParentGroupKey(row, metricSource);
+    const current = acc.get(key) ?? {
+      ecoOrganism: row.ecoOrganism,
+      quarter: row.quarter,
+      sourceType: row.sourceType,
+      weightKg: 0,
+      quantity: 0,
+      categories: new Set<string>(),
+    };
+    current.weightKg += row.weightKg;
+    current.quantity += row.quantity ?? 0;
+    current.categories.add(row.category);
+    acc.set(key, current);
+    return acc;
+  }, new Map<string, Omit<EcoOrganismStatsRow, "subcategory" | "quantity" | "category"> & { quantity: number; categories: Set<string> }>());
 
   return (
     <Stack spacing={2}>
@@ -148,6 +161,13 @@ export const EcoOrganismStatsTable: React.FC<EcoOrganismStatsTableProps> = ({
               const isLastRowOfGroup = !nextRow || getCategoryGroupKey(nextRow, metricSource) !== groupKey;
               const groupTotal = categoryTotals.get(groupKey);
 
+              const parentGroupKey = getParentGroupKey(row, metricSource);
+              const isLastRowOfParentGroup =
+                !nextRow || getParentGroupKey(nextRow, metricSource) !== parentGroupKey;
+              const parentTotal = parentTotals.get(parentGroupKey);
+              const showParentTotal =
+                isLastRowOfParentGroup && !!parentTotal && parentTotal.categories.size > 1;
+
               return (
                 <React.Fragment key={`${groupKey}-detail-${index}`}>
                   <TableRow>
@@ -188,6 +208,32 @@ export const EcoOrganismStatsTable: React.FC<EcoOrganismStatsTableProps> = ({
                         <TableCell align="right">
                           <Typography fontWeight={700}>
                             {formatQuantity(groupTotal.quantity)}
+                          </Typography>
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  )}
+
+                  {showParentTotal && parentTotal && (
+                    <TableRow sx={{ backgroundColor: "action.selected" }}>
+                      <TableCell>{parentTotal.ecoOrganism}</TableCell>
+                      <TableCell>{parentTotal.quarter}</TableCell>
+                      {metricSource === "quarterIn" && (
+                        <TableCell>{getSourceLabel(parentTotal.sourceType)}</TableCell>
+                      )}
+                      <TableCell>
+                        <Typography fontWeight={700}>Toutes</Typography>
+                      </TableCell>
+                      <TableCell />
+                      <TableCell align="right">
+                        <Typography fontWeight={700}>
+                          {formatWeight(parentTotal.weightKg)}
+                        </Typography>
+                      </TableCell>
+                      {metricSource === "quarterSell" && (
+                        <TableCell align="right">
+                          <Typography fontWeight={700}>
+                            {formatQuantity(parentTotal.quantity)}
                           </Typography>
                         </TableCell>
                       )}

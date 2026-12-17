@@ -57,17 +57,6 @@ const getMetricRows = (
     Object.entries(bySourceType).forEach(([sourceType, sourceData]) => {
         if (!sourceData) return;
         const categories = sourceData.categories || [];
-        if (categories.length === 0) {
-          rows.push({
-            ecoOrganism: stat.name,
-            quarter: quarterLabel,
-            sourceType,
-            category: "Toutes",
-            subcategory: "",
-            weightKg: sourceData.total_weight_kg || 0,
-          });//FIXME ça fou la merde la categorie toutes
-          return;
-        }
 
         categories.forEach((category) => {
           const subcategories = category.subcategories || [];
@@ -102,18 +91,6 @@ const getMetricRows = (
     const metric = quarter.quarterSell;
     const categories = metric.categories || [];
 
-    if (categories.length === 0) {
-      rows.push({
-        ecoOrganism: stat.name,
-        quarter: quarterLabel,
-        category: "Toutes",
-        subcategory: "",
-        weightKg: metric.total_weight_kg || 0,
-        quantity: 0,
-      });
-      return rows;
-    }
-
     categories.forEach((category) => {
       const subcategories = category.subcategories || [];
       if (subcategories.length === 0) {
@@ -145,17 +122,6 @@ const getMetricRows = (
 
   const metric = quarter.quarterOut;
   const categories = metric.categories || [];
-
-  if (categories.length === 0) {
-    rows.push({
-      ecoOrganism: stat.name,
-      quarter: quarterLabel,
-      category: "Toutes",
-      subcategory: "",
-      weightKg: metric.total_weight_kg || 0,
-    });
-    return rows;
-  }
 
   categories.forEach((category) => {
     const subcategories = category.subcategories || [];
